@@ -5,11 +5,13 @@ import br.com.organizacaoacademica.disciplina.repository.DisciplinaRepository;
 import br.com.organizacaoacademica.tarefa.dto.TarefaAtualizarRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaCriarRequest;
 import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
+import br.com.organizacaoacademica.tarefa.entity.EstadoSubtarefa;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.Tarefa;
 import br.com.organizacaoacademica.tarefa.entity.TipoTarefa;
 import br.com.organizacaoacademica.tarefa.repository.TarefaRepository;
 import br.com.organizacaoacademica.tarefa.repository.ConviteTarefaRepository;
+import br.com.organizacaoacademica.tarefa.repository.SubtarefaRepository;
 import br.com.organizacaoacademica.usuario.entity.Usuario;
 import br.com.organizacaoacademica.usuario.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,9 @@ class TarefaServiceValidacaoTests {
 
 	@Mock
 	private ConviteTarefaRepository conviteTarefaRepository;
+
+	@Mock
+	private SubtarefaRepository subtarefaRepository;
 
 	@InjectMocks
 	private TarefaService tarefaService;
@@ -91,6 +96,20 @@ class TarefaServiceValidacaoTests {
 		tarefaService.alterarEstado("aluno@example.edu", 25L, EstadoTarefa.ABERTA);
 
 		verify(tarefa, never()).alterarEstado(any());
+		verify(tarefaRepository, never()).flush();
+	}
+
+	@Test
+	void impedeConclusaoDaTarefaEnquantoExistirSubtarefaNaoConcluida() {
+		Tarefa tarefa = prepararTarefa(EstadoTarefa.ABERTA);
+		when(subtarefaRepository.existsByTarefa_IdAndEstadoNot(25L, EstadoSubtarefa.CONCLUIDA))
+				.thenReturn(true);
+
+		assertThatThrownBy(() -> tarefaService.alterarEstado("aluno@example.edu", 25L, EstadoTarefa.CONCLUIDA))
+				.isInstanceOf(TarefaSubtarefasPendentesException.class);
+
+		verify(tarefa, never()).alterarEstado(any());
+		verify(conviteTarefaRepository, never()).findAllByTarefa_IdAndEstado(any(), any());
 		verify(tarefaRepository, never()).flush();
 	}
 

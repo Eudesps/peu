@@ -10,10 +10,12 @@ import br.com.organizacaoacademica.tarefa.dto.TarefaResponse;
 import br.com.organizacaoacademica.tarefa.entity.ConviteTarefa;
 import br.com.organizacaoacademica.tarefa.entity.EstadoConvite;
 import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
+import br.com.organizacaoacademica.tarefa.entity.EstadoSubtarefa;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.Tarefa;
 import br.com.organizacaoacademica.tarefa.repository.TarefaRepository;
 import br.com.organizacaoacademica.tarefa.repository.ConviteTarefaRepository;
+import br.com.organizacaoacademica.tarefa.repository.SubtarefaRepository;
 import br.com.organizacaoacademica.usuario.entity.Usuario;
 import br.com.organizacaoacademica.usuario.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
@@ -31,17 +33,20 @@ public class TarefaService {
 	private final DisciplinaRepository disciplinaRepository;
 	private final UsuarioRepository usuarioRepository;
 	private final ConviteTarefaRepository conviteTarefaRepository;
+	private final SubtarefaRepository subtarefaRepository;
 
 	public TarefaService(
 			TarefaRepository tarefaRepository,
 			DisciplinaRepository disciplinaRepository,
 			UsuarioRepository usuarioRepository,
-			ConviteTarefaRepository conviteTarefaRepository
+			ConviteTarefaRepository conviteTarefaRepository,
+			SubtarefaRepository subtarefaRepository
 	) {
 		this.tarefaRepository = tarefaRepository;
 		this.disciplinaRepository = disciplinaRepository;
 		this.usuarioRepository = usuarioRepository;
 		this.conviteTarefaRepository = conviteTarefaRepository;
+		this.subtarefaRepository = subtarefaRepository;
 	}
 
 	@Transactional(readOnly = true)
@@ -119,6 +124,10 @@ public class TarefaService {
 		validarTransicao(tarefa.getEstado(), estado);
 		if (tarefa.getEstado() == estado) {
 			return paraResposta(tarefa);
+		}
+		if (estado == EstadoTarefa.CONCLUIDA
+				&& subtarefaRepository.existsByTarefa_IdAndEstadoNot(tarefaId, EstadoSubtarefa.CONCLUIDA)) {
+			throw new TarefaSubtarefasPendentesException();
 		}
 		tarefa.alterarEstado(estado);
 		if (estado == EstadoTarefa.CONCLUIDA) {

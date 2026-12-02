@@ -7,6 +7,12 @@ import br.com.organizacaoacademica.tarefa.service.ConviteDadosInvalidosException
 import br.com.organizacaoacademica.tarefa.service.ConviteEstadoInvalidoException;
 import br.com.organizacaoacademica.tarefa.service.ConviteNaoEncontradoException;
 import br.com.organizacaoacademica.tarefa.service.ConviteNaoPermitidoException;
+import br.com.organizacaoacademica.tarefa.service.ColaboracaoNaoPermitidaException;
+import br.com.organizacaoacademica.tarefa.service.ParticipanteNaoEncontradoException;
+import br.com.organizacaoacademica.tarefa.service.SubtarefaAcessoNegadoException;
+import br.com.organizacaoacademica.tarefa.service.SubtarefaDadosInvalidosException;
+import br.com.organizacaoacademica.tarefa.service.SubtarefaNaoEncontradaException;
+import br.com.organizacaoacademica.tarefa.service.TarefaSubtarefasPendentesException;
 import br.com.organizacaoacademica.tarefa.service.UsuarioConvidadoNaoEncontradoException;
 import br.com.organizacaoacademica.tarefa.service.FiltroTarefaInvalidoException;
 import br.com.organizacaoacademica.tarefa.service.TarefaConcluidaException;
@@ -28,6 +34,54 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /** Converte erros conhecidos de entrada e autenticação para respostas estáveis da API. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+	@ExceptionHandler(ParticipanteNaoEncontradoException.class)
+	public ResponseEntity<ApiErrorResponse> participanteNaoEncontrado(
+			ParticipanteNaoEncontradoException exception,
+			HttpServletRequest request
+	) {
+		return erro(HttpStatus.NOT_FOUND, "PARTICIPANT_NOT_FOUND", exception.getMessage(), request);
+	}
+
+	@ExceptionHandler(ColaboracaoNaoPermitidaException.class)
+	public ResponseEntity<ApiErrorResponse> colaboracaoNaoPermitida(
+			ColaboracaoNaoPermitidaException exception,
+			HttpServletRequest request
+	) {
+		return erro(HttpStatus.CONFLICT, "COLLABORATION_NOT_ALLOWED", exception.getMessage(), request);
+	}
+
+	@ExceptionHandler(SubtarefaNaoEncontradaException.class)
+	public ResponseEntity<ApiErrorResponse> subtarefaNaoEncontrada(
+			SubtarefaNaoEncontradaException exception,
+			HttpServletRequest request
+	) {
+		return erro(HttpStatus.NOT_FOUND, "SUBTASK_NOT_FOUND", exception.getMessage(), request);
+	}
+
+	@ExceptionHandler(SubtarefaDadosInvalidosException.class)
+	public ResponseEntity<ApiErrorResponse> dadosDaSubtarefaInvalidos(
+			SubtarefaDadosInvalidosException exception,
+			HttpServletRequest request
+	) {
+		return erro(HttpStatus.BAD_REQUEST, "INVALID_SUBTASK_DATA", exception.getMessage(), request);
+	}
+
+	@ExceptionHandler(SubtarefaAcessoNegadoException.class)
+	public ResponseEntity<ApiErrorResponse> acessoNegadoASubtarefa(
+			SubtarefaAcessoNegadoException exception,
+			HttpServletRequest request
+	) {
+		return erro(HttpStatus.FORBIDDEN, "ACCESS_DENIED", exception.getMessage(), request);
+	}
+
+	@ExceptionHandler(TarefaSubtarefasPendentesException.class)
+	public ResponseEntity<ApiErrorResponse> tarefaComSubtarefasPendentes(
+			TarefaSubtarefasPendentesException exception,
+			HttpServletRequest request
+	) {
+		return erro(HttpStatus.CONFLICT, "OPEN_SUBTASKS_REMAIN", exception.getMessage(), request);
+	}
 
 	@ExceptionHandler(ConviteNaoEncontradoException.class)
 	public ResponseEntity<ApiErrorResponse> conviteNaoEncontrado(

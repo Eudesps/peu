@@ -535,7 +535,7 @@ Chaves estrangeiras, `UNIQUE` e `CHECK` cobrem referências básicas, duplicidad
 - **Exclusão:** excluir tarefa pode usar `ON DELETE CASCADE` para participantes, convites e subtarefas, conforme as regras do produto. Remover uma disciplina referenciada fica bloqueado por `RESTRICT` até as tarefas serem desassociadas. A exclusão de usuário fica restrita enquanto houver dados relacionados, pois o comportamento de encerramento de conta ainda não foi definido.
 - **E-mail:** unicidade comum diferencia maiúsculas de minúsculas em PostgreSQL. Normalização no cadastro mais índice único funcional evita contas duplicadas por diferenças de caixa ou espaços.
 
-O login local por e-mail e senha já foi escolhido. As migrations V1 a V5 criam `usuario`, `disciplina`, `tarefa`, participantes ativos e convites. Subtarefas e operações de colaboração relacionadas a elas permanecem fora da implementação atual. Ainda é preciso validar prazo por data ou horário, os níveis de prioridade, identificação de disciplina por período e comportamento de encerramento de conta.
+O login local por e-mail e senha já foi escolhido. As migrations V1 a V6 criam `usuario`, `disciplina`, `tarefa`, participantes ativos, convites e subtarefas. Os fluxos básicos de colaboração estão implementados. Ainda é preciso validar prazo por data ou horário, os níveis de prioridade, identificação de disciplina por período e comportamento de encerramento de conta.
 
 ## 12. Arquitetura inicial
 
@@ -794,7 +794,7 @@ O navegador conserva o cookie de sessão entre essas chamadas. O token CSRF é e
 
 Erros seguem o formato JSON `{ "timestamp", "status", "code", "message", "path" }`. Credenciais incorretas e e-mail inexistente produzem a mesma resposta `401 INVALID_CREDENTIALS`; requisição sem autenticação recebe `401 UNAUTHENTICATED`, CSRF ou ação negada recebe `403 ACCESS_DENIED`, e e-mail já cadastrado recebe `409 EMAIL_ALREADY_REGISTERED`. A validação de campos retorna `400 VALIDATION_ERROR` sem expor valores recebidos.
 
-O cadastro não autentica automaticamente a nova conta; a interface deve fazer login após receber sucesso. Os endpoints de tarefas verificam a propriedade no `TarefaService`; a autorização de participantes e subtarefas será definida quando esses recursos forem implementados. A sessão usa o armazenamento HTTP padrão do contêiner; ainda não há armazenamento de sessão compartilhado entre várias instâncias, limitação de tentativas de senha, confirmação de e-mail, recuperação de senha ou autenticação multifator.
+O cadastro não autentica automaticamente a nova conta; a interface deve fazer login após receber sucesso. Os endpoints de tarefas, subtarefas, convites e participantes verificam identidade, propriedade, participação ativa e responsabilidade na camada de serviço. A sessão usa o armazenamento HTTP padrão do contêiner; ainda não há armazenamento de sessão compartilhado entre várias instâncias, limitação de tentativas de senha, confirmação de e-mail, recuperação de senha ou autenticação multifator.
 
 Os testes de integração usam MockMvc e PostgreSQL configurado para verificar cadastro, hash de senha, login, rotação de sessão, consulta da sessão, logout, CSRF, validação, duplicidade e respostas para credenciais inválidas. Execute-os com `./mvnw test` ou `.\mvnw.cmd test`, depois de configurar as variáveis de banco descritas na seção 14.
 
@@ -820,7 +820,7 @@ A migration `V3__create_tarefa.sql` implementa os campos `id`, criador, discipli
 
 O criador é obrigatório e imutável na entidade; o tipo também não tem operação de alteração. A FK composta `(disciplina_id, criador_id)` referencia `(disciplina.id, disciplina.usuario_id)`, garantindo no próprio banco que uma disciplina associada pertence ao criador. Título em branco e valores fora dos enums são rejeitados por constraints SQL, e os campos de aplicação têm validações compatíveis. Há índices para listar tarefas do criador por prazo e localizar as tarefas de uma disciplina.
 
-Os níveis `BAIXA`, `MEDIA` e `ALTA` e o padrão `MEDIA` foram definidos nesta implementação porque a modelagem aprovada não especificou prioridade; precisam ser validados com estudantes. O vínculo persistente de participantes e o fluxo de convite e resposta estão implementados; subtarefas ainda não estão disponíveis.
+Os níveis `BAIXA`, `MEDIA` e `ALTA` e o padrão `MEDIA` foram definidos nesta implementação porque a modelagem aprovada não especificou prioridade; precisam ser validados com estudantes. O vínculo persistente de participantes, convites, subtarefas e as verificações de autorização correspondentes estão implementados.
 
 | Método e caminho | Comportamento |
 | --- | --- |
@@ -833,7 +833,7 @@ Os níveis `BAIXA`, `MEDIA` e `ALTA` e o padrão `MEDIA` foram definidos nesta i
 
 Na listagem, podem ser combinados `disciplinaId`, `prazoInicio`, `prazoFim`, `prioridade` e `estado`. A ordenação usa `ordenarPor` (`DISCIPLINA`, `PRAZO`, `PRIORIDADE` ou `ESTADO`) e `direcao` (`ASC` ou `DESC`); por padrão, ordena por prazo crescente. Prioridade crescente segue `BAIXA`, `MEDIA`, `ALTA`; estado crescente segue `ABERTA`, `CONCLUIDA`. Datas usam `AAAA-MM-DD`; quando os dois limites são enviados, a data inicial precisa ser anterior ou igual à final. Um filtro por disciplina que não pertence à pessoa autenticada retorna lista vazia. Para IDs de tarefas alheias ou inexistentes, leitura, edição, alteração de estado e exclusão retornam `404 TAREFA_NOT_FOUND`, sem revelar a existência do registro. Associar disciplina alheia na criação/edição retorna `404 DISCIPLINA_NOT_FOUND`.
 
-Uma tarefa concluída precisa ser reaberta antes da edição dos dados centrais; ela ainda pode ser excluída. Como subtarefas não existem nesta etapa, o criador pode concluir diretamente. Quando subtarefas forem implementadas, a conclusão deverá verificar o progresso delas no serviço. Toda mudança exige sessão e CSRF, conforme as demais rotas autenticadas da API.
+Uma tarefa concluída precisa ser reaberta antes da edição dos dados centrais; ela ainda pode ser excluída. A conclusão exige que todas as subtarefas estejam concluídas; tarefas sem subtarefas podem ser concluídas diretamente. Toda mudança exige sessão e CSRF, conforme as demais rotas autenticadas da API.
 
 ### Validações de negócio
 
@@ -849,7 +849,7 @@ A migration `V4__create_participante_tarefa.sql` cria `participante_tarefa` com 
 
 O criador permanece em `tarefa.criador_id` como responsável principal e não recebe uma linha em `participante_tarefa`. Cada linha representa uma participação já aceita e ativa; portanto, a presença do vínculo representa o estado ativo. Convites pendentes, recusados e cancelados são armazenados separadamente em `convite_tarefa`, sem conceder acesso por meio da tabela de participantes. A chave composta impede duplicar a mesma pessoa na mesma tarefa.
 
-`ParticipanteTarefa` mapeia os dois relacionamentos com `@ManyToOne` e usa `ParticipanteTarefaId` com `@EmbeddedId`/`@MapsId` para refletir a chave composta. O construtor rejeita vínculo com tarefa individual, com o próprio criador ou com registros ainda não persistidos. `ConviteTarefaService` também verifica o tipo, a identidade autenticada e o estado do convite antes de criar uma participação. Operações futuras de remoção e subtarefas terão de repetir as verificações de acesso. Escritas SQL diretas ainda podem associar uma tarefa individual, pois a migration não usa trigger para impor uma regra entre tabelas.
+`ParticipanteTarefa` mapeia os dois relacionamentos com `@ManyToOne` e usa `ParticipanteTarefaId` com `@EmbeddedId`/`@MapsId` para refletir a chave composta. O construtor rejeita vínculo com tarefa individual, com o próprio criador ou com registros ainda não persistidos. `ConviteTarefaService` também verifica o tipo, a identidade autenticada e o estado do convite antes de criar uma participação. `ParticipanteTarefaService` permite que somente o criador remova outra pessoa; a remoção revoga acesso e limpa atribuições na mesma transação. Escritas SQL diretas ainda podem associar uma tarefa individual, pois a migration não usa trigger para impor uma regra entre tabelas.
 
 `ParticipanteTarefaPersistenceTests` verifica a leitura do relacionamento e a data de inclusão, duplicidade da chave, integridade das duas FKs e as invariantes de tarefa compartilhada e criador.
 
@@ -871,4 +871,27 @@ Estados: `PENDENTE` enquanto aguarda resposta, `ACEITO` ou `RECUSADO` após resp
 
 Todas as rotas exigem sessão; operações de escrita exigem CSRF. Um aceite cria a participação ativa e atualiza o convite dentro da mesma transação. Só depois do aceite a pessoa pode listar e consultar a tarefa. Participantes não ganham permissão para editar dados centrais, concluir ou excluir a tarefa. A conclusão da tarefa cancela convites pendentes, e esses convites não podem ser aceitos depois.
 
-`ConviteTarefaService` valida a identidade autenticada, o papel do criador/destinatário, o tipo e estado da tarefa, duplicidade e existência da conta. `ConviteTarefaFlowIntegrationTests` cobre os estados, reenvio, acesso pós-aceite, isolamento entre contas, CSRF e cancelamento ao concluir a tarefa. Notificações por e-mail e gestão de subtarefas não fazem parte desta etapa.
+`ConviteTarefaService` valida a identidade autenticada, o papel do criador/destinatário, o tipo e estado da tarefa, duplicidade e existência da conta. `ConviteTarefaFlowIntegrationTests` cobre os estados, reenvio, acesso pós-aceite, isolamento entre contas, CSRF e cancelamento ao concluir a tarefa. Notificações por e-mail não fazem parte desta etapa.
+
+## 21. Autorização de tarefas compartilhadas e subtarefas
+
+A migration `V6__create_subtarefa.sql` cria subtarefas com título, descrição opcional, responsável opcional, estado e timestamps. `Subtarefa` pertence a uma tarefa; o responsável referencia uma conta existente. A aplicação limita a atribuição ao criador ou a uma pessoa com participação ativa na tarefa. A FK garante que a conta exista, enquanto o `SubtarefaService` verifica o vínculo com a tarefa.
+
+As verificações usam a conta da sessão autenticada; IDs enviados pelo cliente servem para localizar recursos e nunca concedem autorização. Tarefas e subtarefas de usuários sem acesso respondem como não encontradas para não revelar se o recurso existe. Participante ativo pode consultar tarefa e subtarefas. Só o criador pode editar dados centrais, convidar/remover participantes e criar, editar, reatribuir ou excluir subtarefas. O criador também pode atualizar o progresso de qualquer subtarefa. Um participante só pode alterar o progresso da subtarefa atribuída a ele enquanto continuar ativo na tarefa e ela estiver aberta.
+
+Ao remover participante, o serviço remove a participação ativa, cancela convites pendentes e desatribui as subtarefas dessa pessoa preservando o progresso. A alteração é feita em uma transação. Não há auto-removal; o criador responsável principal também não pode remover a si mesmo. Tarefa individual não aceita participantes, mas seu criador pode administrar subtarefas e atribuí-las a si mesmo.
+
+| Método e caminho | Acesso e comportamento |
+| --- | --- |
+| `GET /api/v1/tarefas/{tarefaId}/subtarefas` | Criador e participantes aceitos consultam a lista. |
+| `POST /api/v1/tarefas/{tarefaId}/subtarefas` | Criador cria subtarefa e pode atribuir a si ou a participante ativo. |
+| `PUT /api/v1/tarefas/{tarefaId}/subtarefas/{subtarefaId}` | Criador edita título, descrição e responsável. |
+| `DELETE /api/v1/tarefas/{tarefaId}/subtarefas/{subtarefaId}` | Criador exclui a subtarefa. |
+| `PATCH /api/v1/tarefas/{tarefaId}/subtarefas/{subtarefaId}/progresso` | Criador atualiza qualquer progresso; participante atualiza somente a subtarefa atribuída a ele. |
+| `DELETE /api/v1/tarefas/{tarefaId}/participantes/{participanteId}` | Criador remove participante de tarefa compartilhada aberta. |
+
+Todas as rotas exigem autenticação; alterações exigem CSRF. Operações de administração do criador usam consultas limitadas pelo ID do criador. Consultas de leitura usam tarefa própria ou vínculo de participante ativo. A atualização de progresso verifica de novo, no service, se a pessoa é o criador ou o responsável atual pela subtarefa. Uma tarefa concluída não pode receber alterações de subtarefa, participantes ou progresso; para voltar a editar, o criador precisa reabri-la.
+
+O `TarefaService` impede concluir uma tarefa que tenha subtarefa em estado diferente de `CONCLUIDA`; a consulta considera tarefas sem subtarefas como prontas para conclusão. As operações de conclusão e alteração de subtarefas são transacionais. Ainda não há bloqueio pessimista/otimista entre requisições concorrentes que tentem concluir uma tarefa ao mesmo tempo que criam ou alteram uma subtarefa; esse cenário precisa ser protegido antes de suportar escrita concorrente de maior volume.
+
+`CompartilhamentoAutorizacaoIntegrationTests` cobre acesso de participante aceito, bloqueio de convidado pendente e terceiro, administração exclusiva do criador, atualização somente da subtarefa atribuída, validação do responsável, remoção com revogação de acesso e preservação do progresso, além da conclusão condicionada às subtarefas. Execute os testes com `.\mvnw.cmd clean test` no PowerShell depois de configurar Java 21 e PostgreSQL.

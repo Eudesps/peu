@@ -18,6 +18,12 @@ public interface ConviteTarefaRepository extends JpaRepository<ConviteTarefa, Lo
 
 	List<ConviteTarefa> findAllByTarefa_IdAndEstado(Long tarefaId, EstadoConvite estado);
 
+	List<ConviteTarefa> findAllByTarefa_IdAndUsuario_IdAndEstado(
+			Long tarefaId,
+			Long usuarioId,
+			EstadoConvite estado
+	);
+
 	Optional<ConviteTarefa> findByIdAndUsuario_Id(Long id, Long usuarioId);
 
 	Optional<ConviteTarefa> findByIdAndTarefa_IdAndTarefa_Criador_Id(
