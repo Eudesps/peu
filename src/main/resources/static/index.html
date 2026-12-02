@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="Organize disciplinas, tarefas e trabalhos em grupo em um só lugar.">
+	<meta name="theme-color" content="#173f39">
+	<title>Visão geral | Organiza</title>
+	<link rel="stylesheet" href="/css/app.css">
+	<script src="/js/app.js" defer></script>
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+
+	<div class="app-shell">
+		<aside class="sidebar" id="sidebar">
+			<a class="brand" href="#inicio" aria-label="Organiza — visão geral">
+				<span class="brand-mark" aria-hidden="true">o.</span>
+				<span class="brand-name">organiza<span>seu espaço acadêmico</span></span>
+			</a>
+
+			<nav class="primary-navigation" id="primary-navigation" aria-label="Navegação principal">
+				<p class="navigation-label">MENU</p>
+				<a class="navigation-link" href="#inicio" data-page-link="inicio" aria-current="page">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M9 21v-8h6v8"/></svg>
+					<span>Visão geral</span>
+				</a>
+				<a class="navigation-link" href="#tarefas" data-page-link="tarefas">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="m8 12 2.2 2.2L16 8.5M8 7.5h.01M8 17h8"/></svg>
+					<span>Tarefas</span>
+				</a>
+				<a class="navigation-link" href="#disciplinas" data-page-link="disciplinas">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v13M8 7h8M8 11h8"/></svg>
+					<span>Disciplinas</span>
+				</a>
+				<a class="navigation-link" href="#compartilhadas" data-page-link="compartilhadas">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14.5a5 5 0 0 1 3.5 4.8"/></svg>
+					<span>Compartilhadas</span>
+				</a>
+			</nav>
+
+			<div class="sidebar-note">
+				<span class="sidebar-note-mark" aria-hidden="true">✦</span>
+				<p>Um espaço mais leve para acompanhar sua rotina de estudos.</p>
+			</div>
+		</aside>
+
+		<button class="sidebar-backdrop" id="sidebar-backdrop" type="button" aria-label="Fechar menu" hidden></button>
+
+		<div class="workspace">
+			<header class="topbar">
+				<button class="menu-toggle" id="menu-toggle" type="button" aria-controls="primary-navigation" aria-expanded="false" aria-label="Abrir menu">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+				</button>
+				<div class="topbar-context">
+					<span class="context-dot" aria-hidden="true"></span>
+					<span id="current-page-label">Visão geral</span>
+				</div>
+				<div class="account-chip" aria-label="Estado da sessão">
+					<span class="account-avatar" aria-hidden="true">OA</span>
+					<span class="account-copy">
+						<span class="account-caption">Sua conta</span>
+						<span class="account-name" id="account-name" role="status" aria-live="polite">Verificando sessão…</span>
+					</span>
+				</div>
+			</header>
+
+			<main class="main-content" id="main-content" tabindex="-1">
+				<section class="page" id="page-inicio" data-page="inicio" aria-labelledby="heading-inicio">
+					<div class="page-heading">
+						<p class="eyebrow">SEU SEMESTRE, EM UM SÓ LUGAR</p>
+						<h1 id="heading-inicio" tabindex="-1">Visão geral</h1>
+						<p class="page-description">Organize os próximos passos da sua rotina acadêmica com mais clareza.</p>
+					</div>
+
+					<section class="welcome-card" aria-labelledby="welcome-title">
+						<div class="welcome-copy">
+							<p class="welcome-kicker">BEM-VINDA(O) AO ORGANIZA</p>
+							<h2 id="welcome-title">Um passo de cada vez.</h2>
+							<p>Reúna suas tarefas, disciplinas e trabalhos em grupo para saber o que vem pela frente.</p>
+							<a class="text-link" href="#tarefas" data-page-link="tarefas">
+								Conhecer minhas tarefas
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+							</a>
+						</div>
+						<div class="welcome-art" aria-hidden="true">
+							<div class="art-sun"></div>
+							<div class="art-sheet">
+								<span class="art-check"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-9"/></svg></span>
+								<span class="art-line art-line-long"></span>
+								<span class="art-line"></span>
+								<span class="art-line art-line-short"></span>
+							</div>
+							<span class="art-spark art-spark-one">✦</span>
+							<span class="art-spark art-spark-two">✧</span>
+						</div>
+					</section>
+
+					<section class="section-block" aria-labelledby="shortcuts-heading">
+						<div class="section-heading">
+							<div>
+								<p class="eyebrow">SEU ESPAÇO</p>
+								<h2 id="shortcuts-heading">Por onde começar?</h2>
+							</div>
+						</div>
+						<div class="shortcut-grid">
+							<a class="shortcut-card" href="#tarefas" data-page-link="tarefas">
+								<span class="shortcut-icon shortcut-icon-coral" aria-hidden="true">
+									<svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h4"/></svg>
+								</span>
+								<span class="shortcut-copy"><strong>Minhas tarefas</strong><span>Acompanhe atividades e prazos.</span></span>
+								<svg class="shortcut-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+							</a>
+							<a class="shortcut-card" href="#disciplinas" data-page-link="disciplinas">
+								<span class="shortcut-icon shortcut-icon-gold" aria-hidden="true">
+									<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21zM4 5.5v13M8 7h8M8 11h8"/></svg>
+								</span>
+								<span class="shortcut-copy"><strong>Disciplinas</strong><span>Separe seus estudos por matéria.</span></span>
+								<svg class="shortcut-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+							</a>
+							<a class="shortcut-card" href="#compartilhadas" data-page-link="compartilhadas">
+								<span class="shortcut-icon shortcut-icon-blue" aria-hidden="true">
+									<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14.5a5 5 0 0 1 3.5 4.8"/></svg>
+								</span>
+								<span class="shortcut-copy"><strong>Trabalhos em grupo</strong><span>Veja tarefas compartilhadas.</span></span>
+								<svg class="shortcut-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+							</a>
+						</div>
+					</section>
+				</section>
+
+				<section class="page" id="page-tarefas" data-page="tarefas" aria-labelledby="heading-tarefas" hidden>
+					<div class="page-heading">
+						<p class="eyebrow">ORGANIZE SEUS PRÓXIMOS PASSOS</p>
+						<h1 id="heading-tarefas" tabindex="-1">Tarefas</h1>
+						<p class="page-description">Acompanhe atividades, prazos e prioridades em um só lugar.</p>
+					</div>
+					<div class="empty-state">
+						<span class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="m8 12 2.2 2.2L16 8.5M8 7.5h.01M8 17h8"/></svg></span>
+						<h2>Suas tarefas vão aparecer aqui</h2>
+						<p>Esta área está pronta para ser conectada às tarefas da sua conta.</p>
+						<a class="text-link" href="#inicio" data-page-link="inicio">Voltar à visão geral</a>
+					</div>
+				</section>
+
+				<section class="page" id="page-disciplinas" data-page="disciplinas" aria-labelledby="heading-disciplinas" hidden>
+					<div class="page-heading">
+						<p class="eyebrow">SEU MAPA DE ESTUDOS</p>
+						<h1 id="heading-disciplinas" tabindex="-1">Disciplinas</h1>
+						<p class="page-description">Mantenha as atividades organizadas por matéria.</p>
+					</div>
+					<div class="empty-state">
+						<span class="empty-state-icon empty-state-icon-gold" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21zM4 5.5v13M8 7h8M8 11h8"/></svg></span>
+						<h2>Suas disciplinas vão aparecer aqui</h2>
+						<p>Esta área está pronta para mostrar as disciplinas cadastradas na sua conta.</p>
+						<a class="text-link" href="#inicio" data-page-link="inicio">Voltar à visão geral</a>
+					</div>
+				</section>
+
+				<section class="page" id="page-compartilhadas" data-page="compartilhadas" aria-labelledby="heading-compartilhadas" hidden>
+					<div class="page-heading">
+						<p class="eyebrow">JUNTOS, CADA UM COM SUA PARTE</p>
+						<h1 id="heading-compartilhadas" tabindex="-1">Compartilhadas</h1>
+						<p class="page-description">Acompanhe convites, participantes e o progresso dos trabalhos em grupo.</p>
+					</div>
+					<div class="empty-state">
+						<span class="empty-state-icon empty-state-icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14.5a5 5 0 0 1 3.5 4.8"/></svg></span>
+						<h2>Seus trabalhos em grupo vão aparecer aqui</h2>
+						<p>Esta área está pronta para mostrar tarefas compartilhadas com você.</p>
+						<a class="text-link" href="#inicio" data-page-link="inicio">Voltar à visão geral</a>
+					</div>
+				</section>
+			</main>
+		</div>
+	</div>
+</body>
+</html>
