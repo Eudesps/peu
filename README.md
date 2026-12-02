@@ -909,3 +909,11 @@ O painel consulta `GET /api/v1/painel` usando a sessão autenticada. As contagen
 - **Próximos prazos:** até cinco tarefas abertas com prazo hoje ou posterior, ordenadas pelo prazo mais próximo e, em caso de empate, pelo ID.
 
 As consultas de contagem e prazo aplicam o escopo de acesso diretamente no repositório. O front-end mostra um estado de carregamento e mensagens para sessão ausente ou falha da API; não preenche os cartões com valores demonstrativos. A rota é protegida pela configuração de autenticação existente e não exige migration nem dependência adicional.
+
+## 23. Interface de tarefas
+
+A página **Tarefas** consome os endpoints existentes e apresenta as tarefas em ordem de prazo, com título, disciplina, prioridade, estado e um rótulo visual para tarefa individual ou compartilhada. A tela de detalhes usa `GET /api/v1/tarefas/{id}`. O formulário de criação carrega as disciplinas por `GET /api/v1/disciplinas` e envia `POST /api/v1/tarefas`; a edição envia `PUT /api/v1/tarefas/{id}`.
+
+Criação e edição consultam `GET /api/v1/auth/csrf` e enviam o token no header informado pela API. A criação permite escolher o tipo. Na edição, tipo e estado são apresentados como informações; o formulário envia somente título, descrição, disciplina, prazo e prioridade, conforme o contrato do `PUT`. Erros de sessão, validação e permissão são comunicados no formulário ou na tela atual. Dados de usuário são inseridos na página usando propriedades de texto do DOM.
+
+As respostas de tarefa não identificam se a conta atual é criadora ou participante. Por isso, a tela oferece a ação de editar para tarefas acessíveis e o backend continua sendo a autoridade final: participantes que tentarem editar uma tarefa compartilhada recebem a resposta de acesso negado da API, apresentada pela interface sem revelar dados adicionais. A tela não inclui exclusão nem alteração de estado nesta etapa. É necessária uma sessão autenticada; o formulário de login ainda não faz parte da interface.
