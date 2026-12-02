@@ -51,7 +51,7 @@ public class ConviteTarefaService {
 			throw new ConviteDadosInvalidosException();
 		}
 		Usuario criador = buscarUsuario(emailAutenticado);
-		Tarefa tarefa = buscarTarefaDoCriador(tarefaId, criador.getId());
+		Tarefa tarefa = buscarTarefaDoCriadorParaAtualizacao(tarefaId, criador.getId());
 		validarTarefaAbertaECompartilhada(tarefa);
 
 		String emailConvidado = request.email().trim().toLowerCase(Locale.ROOT);
@@ -117,20 +117,24 @@ public class ConviteTarefaService {
 			throw new ConviteDadosInvalidosException();
 		}
 		Usuario usuario = buscarUsuario(emailAutenticado);
+		Long tarefaId = conviteRepository.findTarefaIdByIdAndUsuario_Id(conviteId, usuario.getId())
+				.orElseThrow(ConviteNaoEncontradoException::new);
+		Tarefa tarefa = tarefaRepository.findByIdForUpdate(tarefaId)
+				.orElseThrow(ConviteNaoEncontradoException::new);
 		ConviteTarefa convite = conviteRepository.findByIdAndUsuario_Id(conviteId, usuario.getId())
 				.orElseThrow(ConviteNaoEncontradoException::new);
 		if (convite.getEstado() != EstadoConvite.PENDENTE) {
 			throw new ConviteEstadoInvalidoException();
 		}
-		if (convite.getTarefa().getEstado() != EstadoTarefa.ABERTA) {
+		if (tarefa.getEstado() != EstadoTarefa.ABERTA) {
 			throw new TarefaConcluidaException();
 		}
 
 		if (request.estado() == EstadoConvite.ACEITO) {
-			if (participanteRepository.existsByTarefa_IdAndUsuario_Id(convite.getTarefa().getId(), usuario.getId())) {
+			if (participanteRepository.existsByTarefa_IdAndUsuario_Id(tarefaId, usuario.getId())) {
 				throw new ConviteConflitoException();
 			}
-			participanteRepository.save(new ParticipanteTarefa(convite.getTarefa(), usuario));
+			participanteRepository.save(new ParticipanteTarefa(tarefa, usuario));
 		}
 		convite.responder(request.estado());
 		return paraResposta(conviteRepository.saveAndFlush(convite));
@@ -139,7 +143,7 @@ public class ConviteTarefaService {
 	@Transactional
 	public ConviteTarefaResponse cancelar(String emailAutenticado, Long tarefaId, Long conviteId) {
 		Long criadorId = buscarUsuario(emailAutenticado).getId();
-		Tarefa tarefa = buscarTarefaDoCriador(tarefaId, criadorId);
+		Tarefa tarefa = buscarTarefaDoCriadorParaAtualizacao(tarefaId, criadorId);
 		validarTarefaAbertaECompartilhada(tarefa);
 		ConviteTarefa convite = conviteRepository
 				.findByIdAndTarefa_IdAndTarefa_Criador_Id(conviteId, tarefaId, criadorId)
@@ -168,6 +172,11 @@ public class ConviteTarefaService {
 
 	private Tarefa buscarTarefaDoCriador(Long tarefaId, Long criadorId) {
 		return tarefaRepository.findByIdAndCriador_Id(tarefaId, criadorId)
+				.orElseThrow(TarefaNaoEncontradaException::new);
+	}
+
+	private Tarefa buscarTarefaDoCriadorParaAtualizacao(Long tarefaId, Long criadorId) {
+		return tarefaRepository.findByIdAndCriador_IdForUpdate(tarefaId, criadorId)
 				.orElseThrow(TarefaNaoEncontradaException::new);
 	}
 

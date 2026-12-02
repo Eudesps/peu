@@ -253,6 +253,28 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 	}
 
 	@Test
+	void participanteNaoPodeRemoverOutroParticipante() throws Exception {
+		SessaoUsuario criador = criarUsuarioAutenticado();
+		SessaoUsuario participanteQueTentaRemover = criarUsuarioAutenticado();
+		SessaoUsuario participanteAlvo = criarUsuarioAutenticado();
+		long tarefaId = criarTarefa(criador, TipoTarefa.COMPARTILHADA, "Remocao restrita ao criador");
+		convidarEAceitar(criador, participanteQueTentaRemover, tarefaId);
+		convidarEAceitar(criador, participanteAlvo, tarefaId);
+
+		Csrf csrf = obterCsrf(participanteQueTentaRemover.sessao());
+		mockMvc.perform(delete("/api/v1/tarefas/{tarefaId}/participantes/{participanteId}",
+					tarefaId, participanteAlvo.id())
+					.session(csrf.sessao()).header(csrf.header(), csrf.token()))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("TAREFA_NOT_FOUND"));
+
+		assertThat(participanteRepository.existsByTarefa_IdAndUsuario_Id(tarefaId, participanteAlvo.id()))
+				.isTrue();
+		mockMvc.perform(get("/api/v1/tarefas/{id}", tarefaId).session(participanteAlvo.sessao()))
+				.andExpect(status().isOk());
+	}
+
+	@Test
 	void responsavelPrecisaSerCriadorOuParticipanteEConclusaoExigeSubtarefasConcluidas() throws Exception {
 		SessaoUsuario criador = criarUsuarioAutenticado();
 		SessaoUsuario participante = criarUsuarioAutenticado();

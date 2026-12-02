@@ -100,7 +100,7 @@ public class TarefaService {
 	@Transactional
 	public TarefaResponse editar(String emailAutenticado, Long tarefaId, TarefaAtualizarRequest request) {
 		Long criadorId = buscarUsuario(emailAutenticado).getId();
-		Tarefa tarefa = buscarTarefaDoCriador(tarefaId, criadorId);
+		Tarefa tarefa = buscarTarefaDoCriadorParaAtualizacao(tarefaId, criadorId);
 		if (tarefa.getEstado() == EstadoTarefa.CONCLUIDA) {
 			throw new TarefaConcluidaException();
 		}
@@ -120,7 +120,7 @@ public class TarefaService {
 	@Transactional
 	public TarefaResponse alterarEstado(String emailAutenticado, Long tarefaId, EstadoTarefa estado) {
 		Long criadorId = buscarUsuario(emailAutenticado).getId();
-		Tarefa tarefa = buscarTarefaDoCriador(tarefaId, criadorId);
+		Tarefa tarefa = buscarTarefaDoCriadorParaAtualizacao(tarefaId, criadorId);
 		validarTransicao(tarefa.getEstado(), estado);
 		if (tarefa.getEstado() == estado) {
 			return paraResposta(tarefa);
@@ -141,7 +141,7 @@ public class TarefaService {
 	@Transactional
 	public void excluir(String emailAutenticado, Long tarefaId) {
 		Long criadorId = buscarUsuario(emailAutenticado).getId();
-		tarefaRepository.delete(buscarTarefaDoCriador(tarefaId, criadorId));
+		tarefaRepository.delete(buscarTarefaDoCriadorParaAtualizacao(tarefaId, criadorId));
 		tarefaRepository.flush();
 	}
 
@@ -195,8 +195,8 @@ public class TarefaService {
 				.orElseThrow(DisciplinaNaoEncontradaException::new);
 	}
 
-	private Tarefa buscarTarefaDoCriador(Long tarefaId, Long criadorId) {
-		return tarefaRepository.findByIdAndCriador_Id(tarefaId, criadorId)
+	private Tarefa buscarTarefaDoCriadorParaAtualizacao(Long tarefaId, Long criadorId) {
+		return tarefaRepository.findByIdAndCriador_IdForUpdate(tarefaId, criadorId)
 				.orElseThrow(TarefaNaoEncontradaException::new);
 	}
 

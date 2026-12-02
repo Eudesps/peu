@@ -95,7 +95,7 @@ public class SubtarefaService {
 			throw new SubtarefaDadosInvalidosException();
 		}
 		Usuario usuario = buscarUsuario(emailAutenticado);
-		Tarefa tarefa = buscarTarefaAcessivel(tarefaId, usuario.getId());
+		Tarefa tarefa = buscarTarefaAcessivelParaAtualizacao(tarefaId, usuario.getId());
 		validarTarefaAberta(tarefa);
 		Subtarefa subtarefa = buscarSubtarefa(tarefaId, subtarefaId);
 
@@ -134,12 +134,17 @@ public class SubtarefaService {
 	}
 
 	private Tarefa buscarTarefaDoCriador(Long tarefaId, Long criadorId) {
-		return tarefaRepository.findByIdAndCriador_Id(tarefaId, criadorId)
+		return tarefaRepository.findByIdAndCriador_IdForUpdate(tarefaId, criadorId)
 				.orElseThrow(TarefaNaoEncontradaException::new);
 	}
 
 	private Tarefa buscarTarefaAcessivel(Long tarefaId, Long usuarioId) {
 		return tarefaRepository.findByIdAcessivelAoUsuario(tarefaId, usuarioId)
+				.orElseThrow(TarefaNaoEncontradaException::new);
+	}
+
+	private Tarefa buscarTarefaAcessivelParaAtualizacao(Long tarefaId, Long usuarioId) {
+		return tarefaRepository.findByIdAcessivelAoUsuarioForUpdate(tarefaId, usuarioId)
 				.orElseThrow(TarefaNaoEncontradaException::new);
 	}
 

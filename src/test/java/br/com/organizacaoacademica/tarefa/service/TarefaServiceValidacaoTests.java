@@ -121,7 +121,7 @@ class TarefaServiceValidacaoTests {
 
 		Tarefa tarefa = mock(Tarefa.class);
 		when(tarefa.getEstado()).thenReturn(estado);
-		when(tarefaRepository.findByIdAndCriador_Id(25L, 12L)).thenReturn(Optional.of(tarefa));
+		when(tarefaRepository.findByIdAndCriador_IdForUpdate(25L, 12L)).thenReturn(Optional.of(tarefa));
 		return tarefa;
 	}
 }

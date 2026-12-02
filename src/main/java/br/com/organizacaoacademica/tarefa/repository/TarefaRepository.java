@@ -5,6 +5,7 @@ import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.ParticipanteTarefa;
 import br.com.organizacaoacademica.tarefa.entity.Tarefa;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Subquery;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -94,6 +96,17 @@ public interface TarefaRepository extends JpaRepository<Tarefa, Long>, JpaSpecif
 
 	Optional<Tarefa> findByIdAndCriador_Id(Long id, Long criadorId);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select tarefa from Tarefa tarefa where tarefa.id = :tarefaId and tarefa.criador.id = :criadorId")
+	Optional<Tarefa> findByIdAndCriador_IdForUpdate(
+			@Param("tarefaId") Long tarefaId,
+			@Param("criadorId") Long criadorId
+	);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select tarefa from Tarefa tarefa where tarefa.id = :tarefaId")
+	Optional<Tarefa> findByIdForUpdate(@Param("tarefaId") Long tarefaId);
+
 	@Query("""
 			select tarefa from Tarefa tarefa
 			where tarefa.id = :tarefaId
@@ -103,6 +116,20 @@ public interface TarefaRepository extends JpaRepository<Tarefa, Long>, JpaSpecif
 			  ))
 			""")
 	Optional<Tarefa> findByIdAcessivelAoUsuario(
+			@Param("tarefaId") Long tarefaId,
+			@Param("usuarioId") Long usuarioId
+	);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+			select tarefa from Tarefa tarefa
+			where tarefa.id = :tarefaId
+			  and (tarefa.criador.id = :usuarioId or exists (
+				  select participante.id from ParticipanteTarefa participante
+				  where participante.tarefa = tarefa and participante.usuario.id = :usuarioId
+			  ))
+			""")
+	Optional<Tarefa> findByIdAcessivelAoUsuarioForUpdate(
 			@Param("tarefaId") Long tarefaId,
 			@Param("usuarioId") Long usuarioId
 	);

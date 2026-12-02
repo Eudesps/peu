@@ -44,7 +44,7 @@ public class ParticipanteTarefaService {
 	@Transactional
 	public void remover(String emailAutenticado, Long tarefaId, Long participanteId) {
 		Long criadorId = buscarUsuario(emailAutenticado).getId();
-		Tarefa tarefa = tarefaRepository.findByIdAndCriador_Id(tarefaId, criadorId)
+		Tarefa tarefa = tarefaRepository.findByIdAndCriador_IdForUpdate(tarefaId, criadorId)
 				.orElseThrow(TarefaNaoEncontradaException::new);
 		if (tarefa.getEstado() == EstadoTarefa.CONCLUIDA) {
 			throw new TarefaConcluidaException();
