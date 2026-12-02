@@ -96,6 +96,33 @@
 						</div>
 					</section>
 
+					<section class="section-block dashboard-summary" aria-labelledby="summary-heading">
+						<div class="section-heading">
+							<div>
+								<p class="eyebrow">SEU ANDAMENTO</p>
+								<h2 id="summary-heading">Resumo das tarefas</h2>
+							</div>
+						</div>
+						<dl class="metric-grid" id="dashboard-metrics" aria-busy="true">
+							<div class="metric-card"><dt>Total de tarefas</dt><dd id="metric-total">—</dd></div>
+							<div class="metric-card"><dt>Pendentes</dt><dd id="metric-pending">—</dd></div>
+							<div class="metric-card"><dt>Concluídas</dt><dd id="metric-completed">—</dd></div>
+							<div class="metric-card metric-card-overdue"><dt>Atrasadas</dt><dd id="metric-overdue">—</dd></div>
+						</dl>
+						<p class="dashboard-message" id="dashboard-message" role="status" aria-live="polite">Carregando seu resumo…</p>
+					</section>
+
+					<section class="section-block upcoming-section" aria-labelledby="upcoming-heading">
+						<div class="section-heading">
+							<div>
+								<p class="eyebrow">O QUE VEM PELA FRENTE</p>
+								<h2 id="upcoming-heading">Próximos prazos</h2>
+							</div>
+						</div>
+						<p class="dashboard-message" id="upcoming-message" role="status" aria-live="polite">Carregando seus prazos…</p>
+						<ul class="deadline-list" id="upcoming-deadlines" hidden></ul>
+					</section>
+
 					<section class="section-block" aria-labelledby="shortcuts-heading">
 						<div class="section-heading">
 							<div>

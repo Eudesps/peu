@@ -7,6 +7,10 @@
 	const menuToggle = document.querySelector("#menu-toggle");
 	const sidebarBackdrop = document.querySelector("#sidebar-backdrop");
 	const accountName = document.querySelector("#account-name");
+	const dashboardMetrics = document.querySelector("#dashboard-metrics");
+	const dashboardMessage = document.querySelector("#dashboard-message");
+	const upcomingMessage = document.querySelector("#upcoming-message");
+	const upcomingDeadlines = document.querySelector("#upcoming-deadlines");
 
 	function pageIdFromHash() {
 		const requestedPage = window.location.hash.slice(1);
@@ -74,6 +78,82 @@
 		}
 	}
 
+	function formatarPrazo(dataIso) {
+		const [ano, mes, dia] = dataIso.split("-").map(Number);
+		const data = new Date(ano, mes - 1, dia);
+		return new Intl.DateTimeFormat("pt-BR", {
+			day: "numeric",
+			month: "long",
+			year: "numeric",
+		}).format(data);
+	}
+
+	function exibirFalhaDoPainel(mensagem) {
+		dashboardMessage.textContent = mensagem;
+		upcomingMessage.textContent = mensagem;
+		dashboardMetrics.setAttribute("aria-busy", "false");
+		upcomingDeadlines.hidden = true;
+		upcomingDeadlines.replaceChildren();
+	}
+
+	async function carregarPainel() {
+		try {
+			const response = await fetch("/api/v1/painel", {
+				credentials: "same-origin",
+				cache: "no-store",
+				headers: { Accept: "application/json" },
+			});
+
+			if (response.status === 401) {
+				exibirFalhaDoPainel("Entre na sua conta para ver suas tarefas e prazos.");
+				return;
+			}
+
+			if (!response.ok) {
+				exibirFalhaDoPainel("Não foi possível carregar o painel agora.");
+				return;
+			}
+
+			const painel = await response.json();
+			document.querySelector("#metric-total").textContent = String(painel.totalTarefas);
+			document.querySelector("#metric-pending").textContent = String(painel.pendentes);
+			document.querySelector("#metric-completed").textContent = String(painel.concluidas);
+			document.querySelector("#metric-overdue").textContent = String(painel.atrasadas);
+			dashboardMetrics.setAttribute("aria-busy", "false");
+			dashboardMessage.textContent = painel.totalTarefas === 0
+					? "Nenhuma tarefa encontrada para sua conta."
+					: "Resumo carregado com as tarefas da sua conta.";
+
+			upcomingDeadlines.replaceChildren();
+			if (painel.proximosPrazos.length === 0) {
+				upcomingMessage.textContent = "Não há tarefas abertas com prazo para hoje ou depois.";
+				upcomingDeadlines.hidden = true;
+				return;
+			}
+
+			painel.proximosPrazos.forEach((tarefa) => {
+				const item = document.createElement("li");
+				item.className = "deadline-item";
+
+				const titulo = document.createElement("span");
+				titulo.className = "deadline-title";
+				titulo.textContent = tarefa.titulo;
+
+				const prazo = document.createElement("time");
+				prazo.className = "deadline-date";
+				prazo.dateTime = tarefa.prazo;
+				prazo.textContent = formatarPrazo(tarefa.prazo);
+
+				item.append(titulo, prazo);
+				upcomingDeadlines.append(item);
+			});
+			upcomingMessage.textContent = "Até cinco tarefas abertas com os prazos mais próximos.";
+			upcomingDeadlines.hidden = false;
+		} catch {
+			exibirFalhaDoPainel("Não foi possível conectar à API para carregar o painel.");
+		}
+	}
+
 	pageLinks.forEach((link) => {
 		link.addEventListener("click", () => {
 			window.requestAnimationFrame(() => showPage({ focusHeading: true }));
@@ -99,4 +179,5 @@
 
 	showPage();
 	carregarContaAtual();
+	carregarPainel();
 })();

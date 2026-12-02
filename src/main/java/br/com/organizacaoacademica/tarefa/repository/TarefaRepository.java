@@ -10,6 +10,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -24,6 +25,58 @@ import java.util.Optional;
 
 /** Consultas de tarefas com opções de escopo pelo usuário criador. */
 public interface TarefaRepository extends JpaRepository<Tarefa, Long>, JpaSpecificationExecutor<Tarefa> {
+
+	@Query("""
+			select count(tarefa) from Tarefa tarefa
+			where tarefa.criador.id = :usuarioId or exists (
+				select participante.id from ParticipanteTarefa participante
+				where participante.tarefa = tarefa and participante.usuario.id = :usuarioId
+			)
+			""")
+	long contarTarefasAcessiveis(@Param("usuarioId") Long usuarioId);
+
+	@Query("""
+			select count(tarefa) from Tarefa tarefa
+			where tarefa.estado = :estado
+			  and (tarefa.criador.id = :usuarioId or exists (
+				  select participante.id from ParticipanteTarefa participante
+				  where participante.tarefa = tarefa and participante.usuario.id = :usuarioId
+			  ))
+			""")
+	long contarTarefasAcessiveisPorEstado(
+			@Param("usuarioId") Long usuarioId,
+			@Param("estado") EstadoTarefa estado
+	);
+
+	@Query("""
+			select count(tarefa) from Tarefa tarefa
+			where tarefa.estado = :estado and tarefa.prazo < :hoje
+			  and (tarefa.criador.id = :usuarioId or exists (
+				  select participante.id from ParticipanteTarefa participante
+				  where participante.tarefa = tarefa and participante.usuario.id = :usuarioId
+			  ))
+			""")
+	long contarTarefasAtrasadasAcessiveis(
+			@Param("usuarioId") Long usuarioId,
+			@Param("estado") EstadoTarefa estado,
+			@Param("hoje") LocalDate hoje
+	);
+
+	@Query("""
+			select tarefa from Tarefa tarefa
+			where tarefa.estado = :estado and tarefa.prazo >= :hoje
+			  and (tarefa.criador.id = :usuarioId or exists (
+				  select participante.id from ParticipanteTarefa participante
+				  where participante.tarefa = tarefa and participante.usuario.id = :usuarioId
+			  ))
+			order by tarefa.prazo asc, tarefa.id asc
+			""")
+	List<Tarefa> buscarProximosPrazosAcessiveis(
+			@Param("usuarioId") Long usuarioId,
+			@Param("estado") EstadoTarefa estado,
+			@Param("hoje") LocalDate hoje,
+			Pageable pageable
+	);
 
 	default List<Tarefa> buscarComFiltrosAcessiveisAoUsuario(
 			Long usuarioId,

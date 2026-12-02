@@ -897,3 +897,15 @@ O campo `estado` de `TarefaResponse` representa somente o estado geral da tarefa
 O `TarefaService` impede concluir uma tarefa que tenha subtarefa em estado diferente de `CONCLUIDA`; a consulta considera tarefas sem subtarefas como prontas para conclusão. As mutações da tarefa, das subtarefas, dos participantes e dos convites bloqueiam a linha da tarefa com `PESSIMISTIC_WRITE` durante a transação. Assim, operações concorrentes sobre a mesma tarefa são serializadas: uma atualização de progresso que aguarde a remoção de seu responsável verifica novamente o vínculo ativo depois de obter o bloqueio.
 
 `CompartilhamentoAutorizacaoIntegrationTests` cobre acesso de participante aceito, bloqueio de convidado pendente e terceiro, administração exclusiva do criador, atualização somente da subtarefa atribuída, validação do responsável, remoção com revogação de acesso e preservação do progresso, além da conclusão condicionada às subtarefas. Execute os testes com `.\mvnw.cmd clean test` no PowerShell depois de configurar Java 21 e PostgreSQL.
+
+## 22. Painel principal
+
+O painel consulta `GET /api/v1/painel` usando a sessão autenticada. As contagens e os prazos são calculados a partir das tarefas persistidas; a consulta inclui tarefas criadas pela pessoa e tarefas compartilhadas em que sua participação está ativa. Convites ainda pendentes não concedem acesso e não entram nos resultados.
+
+- **Total:** todas as tarefas acessíveis, abertas ou concluídas.
+- **Pendentes:** tarefas no estado `ABERTA`.
+- **Concluídas:** tarefas no estado `CONCLUIDA`.
+- **Atrasadas:** tarefas abertas cujo prazo é anterior à data atual do servidor. Uma tarefa atrasada também conta como pendente.
+- **Próximos prazos:** até cinco tarefas abertas com prazo hoje ou posterior, ordenadas pelo prazo mais próximo e, em caso de empate, pelo ID.
+
+As consultas de contagem e prazo aplicam o escopo de acesso diretamente no repositório. O front-end mostra um estado de carregamento e mensagens para sessão ausente ou falha da API; não preenche os cartões com valores demonstrativos. A rota é protegida pela configuração de autenticação existente e não exige migration nem dependência adicional.
