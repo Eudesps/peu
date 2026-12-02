@@ -228,6 +228,47 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 				.andExpect(jsonPath("$.code").value("TAREFA_CONCLUIDA"));
 	}
 
+	@Test
+	void somenteCriadorAtribuiEResponsavelDeveSerParticipanteAtivoDaquelaTarefa() throws Exception {
+		SessaoUsuario criador = criarUsuarioAutenticado();
+		SessaoUsuario participanteOriginal = criarUsuarioAutenticado();
+		SessaoUsuario novoParticipante = criarUsuarioAutenticado();
+		SessaoUsuario convitePendente = criarUsuarioAutenticado();
+		SessaoUsuario participanteDeOutraTarefa = criarUsuarioAutenticado();
+		long tarefaId = criarTarefa(criador, TipoTarefa.COMPARTILHADA, "Grupo principal");
+		long outraTarefaId = criarTarefa(criador, TipoTarefa.COMPARTILHADA, "Outro grupo");
+		convidarEAceitar(criador, participanteOriginal, tarefaId);
+		convidarEAceitar(criador, novoParticipante, tarefaId);
+		convidar(criador, tarefaId, convitePendente.email());
+		convidarEAceitar(criador, participanteDeOutraTarefa, outraTarefaId);
+
+		long subtarefaId = criarSubtarefa(criador, tarefaId,
+				new SubtarefaRequest("Preparar bibliografia", null, participanteOriginal.id()));
+		editarSubtarefa(criador, tarefaId, subtarefaId,
+				new SubtarefaRequest("Revisar bibliografia", null, novoParticipante.id()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.responsavelId").value(novoParticipante.id()));
+
+		criarSubtarefa(criador, tarefaId,
+				new SubtarefaRequest("Responsavel pendente", null, convitePendente.id()),
+				400, "INVALID_SUBTASK_DATA");
+		criarSubtarefa(criador, tarefaId,
+				new SubtarefaRequest("Responsavel de outra tarefa", null, participanteDeOutraTarefa.id()),
+				400, "INVALID_SUBTASK_DATA");
+		editarSubtarefa(criador, tarefaId, subtarefaId,
+				new SubtarefaRequest("Atribuicao invalida", null, convitePendente.id()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_SUBTASK_DATA"));
+
+		mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/subtarefas", tarefaId).session(criador.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].responsavelId").value(novoParticipante.id()));
+		editarSubtarefa(participanteOriginal, tarefaId, subtarefaId,
+				new SubtarefaRequest("Participante nao pode reatribuir", null, participanteOriginal.id()))
+				.andExpect(status().isNotFound());
+	}
+
 	private long idDaPrimeiraSubtarefa(SessaoUsuario usuario, long tarefaId) throws Exception {
 		MvcResult result = mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/subtarefas", tarefaId)
 					.session(usuario.sessao()))
@@ -239,6 +280,19 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 	private long criarSubtarefa(SessaoUsuario usuario, long tarefaId, SubtarefaRequest request) throws Exception {
 		MvcResult result = criarSubtarefa(usuario, tarefaId, request, 201, null);
 		return jsonMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+	}
+
+	private org.springframework.test.web.servlet.ResultActions editarSubtarefa(
+			SessaoUsuario usuario,
+			long tarefaId,
+			long subtarefaId,
+			SubtarefaRequest request
+	) throws Exception {
+		Csrf csrf = obterCsrf(usuario.sessao());
+		return mockMvc.perform(put("/api/v1/tarefas/{tarefaId}/subtarefas/{subtarefaId}", tarefaId, subtarefaId)
+					.session(csrf.sessao()).header(csrf.header(), csrf.token())
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(jsonMapper.writeValueAsString(request)));
 	}
 
 	private MvcResult criarSubtarefa(
