@@ -18,6 +18,8 @@ public record TarefaResponse(
 		PrioridadeTarefa prioridade,
 		EstadoTarefa estado,
 		Instant criadaEm,
-		Instant atualizadaEm
+		Instant atualizadaEm,
+		Long criadorId,
+		String criadorNome
 ) {
 }

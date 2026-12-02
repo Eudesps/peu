@@ -1,5 +1,6 @@
 package br.com.organizacaoacademica.tarefa.service;
 
+import br.com.organizacaoacademica.tarefa.dto.ParticipanteTarefaResponse;
 import br.com.organizacaoacademica.tarefa.entity.ConviteTarefa;
 import br.com.organizacaoacademica.tarefa.entity.EstadoConvite;
 import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 public class ParticipanteTarefaService {
@@ -39,6 +41,22 @@ public class ParticipanteTarefaService {
 		this.conviteRepository = conviteRepository;
 		this.subtarefaRepository = subtarefaRepository;
 		this.usuarioRepository = usuarioRepository;
+	}
+
+	@Transactional(readOnly = true)
+	public List<ParticipanteTarefaResponse> listar(String emailAutenticado, Long tarefaId) {
+		Long usuarioId = buscarUsuario(emailAutenticado).getId();
+		Tarefa tarefa = tarefaRepository.findByIdAcessivelAoUsuario(tarefaId, usuarioId)
+				.orElseThrow(TarefaNaoEncontradaException::new);
+		if (tarefa.getTipo() != TipoTarefa.COMPARTILHADA) {
+			throw new ColaboracaoNaoPermitidaException();
+		}
+		return participanteRepository.findAllByTarefa_IdOrderByAdicionadoEmAsc(tarefaId)
+				.stream()
+				.filter(participante -> !Objects.equals(participante.getUsuario().getId(), tarefa.getCriador().getId()))
+				.map(participante -> new ParticipanteTarefaResponse(
+						participante.getUsuario().getId(), participante.getUsuario().getNome()))
+				.toList();
 	}
 
 	@Transactional

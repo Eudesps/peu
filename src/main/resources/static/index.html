@@ -278,12 +278,107 @@
 						<h1 id="heading-compartilhadas" tabindex="-1">Compartilhadas</h1>
 						<p class="page-description">Acompanhe convites, participantes e o progresso dos trabalhos em grupo.</p>
 					</div>
-					<div class="empty-state">
-						<span class="empty-state-icon empty-state-icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14.5a5 5 0 0 1 3.5 4.8"/></svg></span>
-						<h2>Seus trabalhos em grupo vão aparecer aqui</h2>
-						<p>Esta área está pronta para mostrar tarefas compartilhadas com você.</p>
-						<a class="text-link" href="#inicio" data-page-link="inicio">Voltar à visão geral</a>
+
+					<div id="shared-list-view" class="shared-view">
+						<div class="task-list-toolbar">
+							<p class="view-caption">Tarefas criadas por voc&ecirc; ou compartilhadas com sua conta.</p>
+							<button class="button-secondary" id="refresh-shared-list" type="button">Atualizar lista</button>
+						</div>
+						<p class="task-feedback" id="shared-list-message" role="status" aria-live="polite">Carregando tarefas compartilhadas&hellip;</p>
+						<div class="task-list" id="shared-task-list" aria-busy="true"></div>
 					</div>
+
+					<section class="shared-view" id="shared-detail-view" aria-labelledby="shared-detail-title" hidden>
+						<div class="task-subview-heading">
+							<div>
+								<p class="eyebrow">VIS&Atilde;O DO GRUPO</p>
+								<h2 id="shared-detail-title" tabindex="-1">Detalhes da tarefa</h2>
+							</div>
+							<button class="button-secondary" id="back-to-shared-list" type="button">Voltar para compartilhadas</button>
+						</div>
+						<p class="task-feedback" id="shared-detail-message" role="status" aria-live="polite">Selecione uma tarefa para ver os detalhes.</p>
+
+						<div id="shared-detail-content" hidden>
+							<article class="task-detail-card shared-task-overview">
+								<div class="task-detail-title-row">
+									<div>
+									<span class="task-type-badge task-type-shared">Compartilhada</span>
+									<h3 id="shared-task-title"></h3>
+									</div>
+									<span class="task-status-badge" id="shared-task-status"></span>
+								</div>
+								<p class="task-detail-description" id="shared-task-description"></p>
+								<dl class="task-detail-grid">
+									<div><dt>Respons&aacute;vel principal</dt><dd id="shared-task-owner"></dd></div>
+									<div><dt>Disciplina</dt><dd id="shared-task-discipline"></dd></div>
+									<div><dt>Prazo</dt><dd id="shared-task-deadline"></dd></div>
+									<div><dt>Prioridade</dt><dd id="shared-task-priority"></dd></div>
+								</dl>
+							</article>
+
+							<div class="shared-columns">
+								<section class="shared-panel" aria-labelledby="shared-participants-heading">
+									<div class="section-heading">
+										<div><p class="eyebrow">QUEM TEM ACESSO</p><h2 id="shared-participants-heading">Participantes</h2></div>
+										<span class="shared-count" id="shared-participant-count">0</span>
+									</div>
+									<p class="shared-inline-message" id="shared-participants-message" role="status" aria-live="polite"></p>
+									<ul class="shared-people-list" id="shared-participants-list"></ul>
+								</section>
+
+								<section class="shared-panel" id="shared-invites-panel" aria-labelledby="shared-invites-heading" hidden>
+									<div class="section-heading">
+										<div><p class="eyebrow">AGUARDANDO RESPOSTA</p><h2 id="shared-invites-heading">Convites pendentes</h2></div>
+										<span class="shared-count" id="shared-invite-count">0</span>
+									</div>
+									<p class="shared-inline-message" id="shared-invites-message" role="status" aria-live="polite"></p>
+									<ul class="shared-people-list" id="shared-invites-list"></ul>
+									<form class="shared-invite-form" id="shared-invite-form">
+										<div class="form-field">
+											<label for="shared-invite-email">Convidar conta existente</label>
+											<input id="shared-invite-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="estudante@exemplo.edu" required>
+										</div>
+										<button class="button-primary" id="send-shared-invite" type="submit">Enviar convite</button>
+									</form>
+								</section>
+							</div>
+
+							<section class="shared-panel shared-subtasks-panel" aria-labelledby="shared-subtasks-heading">
+								<div class="section-heading shared-progress-heading">
+									<div><p class="eyebrow">ANDAMENTO DA ATIVIDADE</p><h2 id="shared-subtasks-heading">Subtarefas</h2></div>
+									<div class="shared-progress-copy" id="shared-progress-copy">Carregando progresso&hellip;</div>
+								</div>
+								<progress class="shared-progress-bar" id="shared-progress-bar" max="100" value="0" aria-label="Progresso das subtarefas">0%</progress>
+								<p class="shared-inline-message" id="shared-subtasks-message" role="status" aria-live="polite"></p>
+								<div class="shared-subtask-list" id="shared-subtask-list"></div>
+								<form class="shared-subtask-form" id="shared-subtask-form" hidden>
+									<div class="shared-form-heading">
+										<h3 id="shared-subtask-form-title">Nova subtarefa</h3>
+										<p>Somente o respons&aacute;vel principal administra as subtarefas e suas atribui&ccedil;&otilde;es.</p>
+									</div>
+									<div class="shared-form-grid">
+										<div class="form-field">
+											<label for="shared-subtask-title">T&iacute;tulo <span aria-hidden="true">*</span></label>
+											<input id="shared-subtask-title" name="titulo" type="text" maxlength="160" required>
+										</div>
+										<div class="form-field">
+											<label for="shared-subtask-assignee">Respons&aacute;vel</label>
+											<select id="shared-subtask-assignee" name="responsavelId"></select>
+										</div>
+										<div class="form-field shared-description-field">
+											<label for="shared-subtask-description">Descri&ccedil;&atilde;o</label>
+											<textarea id="shared-subtask-description" name="descricao" rows="3"></textarea>
+										</div>
+									</div>
+									<p class="task-feedback" id="shared-subtask-form-message" role="status" aria-live="polite"></p>
+									<div class="task-form-actions">
+										<button class="button-primary" id="save-shared-subtask" type="submit">Adicionar subtarefa</button>
+										<button class="button-secondary" id="cancel-shared-subtask-edit" type="button" hidden>Cancelar edi&ccedil;&atilde;o</button>
+									</div>
+								</form>
+							</section>
+						</div>
+					</section>
 				</section>
 			</main>
 		</div>

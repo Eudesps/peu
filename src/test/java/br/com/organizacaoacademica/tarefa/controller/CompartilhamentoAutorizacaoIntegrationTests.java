@@ -110,7 +110,9 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 				new SubtarefaRequest("Ainda sem responsavel", null, null));
 
 		mockMvc.perform(get("/api/v1/tarefas/{id}", tarefaId).session(participante.sessao()))
-				.andExpect(status().isOk());
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.criadorId").value(criador.id()))
+				.andExpect(jsonPath("$.criadorNome").value("Estudante"));
 		mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/subtarefas", tarefaId).session(participante.sessao()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$", hasSize(3)));
@@ -149,6 +151,33 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(jsonMapper.writeValueAsString(new ConviteTarefaRequest("novo@example.edu"))))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void listagemDeParticipantesExigeAcessoEIncluiSomenteVinculosAtivos() throws Exception {
+		SessaoUsuario criador = criarUsuarioAutenticado();
+		SessaoUsuario participanteAtivo = criarUsuarioAutenticado();
+		SessaoUsuario convitePendente = criarUsuarioAutenticado();
+		SessaoUsuario pessoaSemAcesso = criarUsuarioAutenticado();
+		long tarefaId = criarTarefa(criador, TipoTarefa.COMPARTILHADA, "Projeto da turma");
+		convidarEAceitar(criador, participanteAtivo, tarefaId);
+		convidar(criador, tarefaId, convitePendente.email());
+
+		for (SessaoUsuario autorizado : new SessaoUsuario[]{criador, participanteAtivo}) {
+			mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/participantes", tarefaId)
+						.session(autorizado.sessao()))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$", hasSize(1)))
+					.andExpect(jsonPath("$[0].usuarioId").value(participanteAtivo.id()))
+					.andExpect(jsonPath("$[0].nome").value("Estudante"));
+		}
+
+		for (SessaoUsuario semAcesso : new SessaoUsuario[]{convitePendente, pessoaSemAcesso}) {
+			mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/participantes", tarefaId)
+						.session(semAcesso.sessao()))
+					.andExpect(status().isNotFound())
+					.andExpect(jsonPath("$.code").value("TAREFA_NOT_FOUND"));
+		}
 	}
 
 	@Test
@@ -215,6 +244,8 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 					.andExpect(status().isNotFound())
 					.andExpect(jsonPath("$.code").value("TAREFA_NOT_FOUND"));
 			mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/subtarefas", tarefaId).session(semAcesso.sessao()))
+					.andExpect(status().isNotFound());
+			mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/participantes", tarefaId).session(semAcesso.sessao()))
 					.andExpect(status().isNotFound());
 			alterarProgresso(semAcesso, tarefaId, subtarefaId, EstadoSubtarefa.CONCLUIDA)
 					.andExpect(status().isNotFound());

@@ -1286,3 +1286,284 @@ h1 {
 		animation-iteration-count: 1 !important;
 	}
 }
+
+.shared-view[hidden],
+#shared-detail-content[hidden],
+#shared-invites-panel[hidden],
+.shared-invite-form[hidden],
+#cancel-shared-subtask-edit[hidden],
+.shared-subtask-form[hidden] {
+	display: none !important;
+}
+
+.shared-columns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 15px;
+	margin-top: 16px;
+}
+
+.shared-panel {
+	min-width: 0;
+	padding: clamp(17px, 3vw, 24px);
+	border: 1px solid var(--line);
+	border-radius: 15px;
+	background: var(--paper);
+	box-shadow: 0 8px 22px rgb(28 59 51 / 4%);
+}
+
+.shared-panel .section-heading {
+	align-items: center;
+	margin-bottom: 11px;
+}
+
+.shared-panel .section-heading h2 {
+	font-size: 18px;
+}
+
+.shared-count {
+	display: inline-grid;
+	min-width: 28px;
+	height: 28px;
+	place-items: center;
+	padding-inline: 7px;
+	border-radius: 999px;
+	background: #edf3ef;
+	color: var(--forest);
+	font-size: 12px;
+	font-weight: 750;
+}
+
+.shared-inline-message {
+	margin: 0 0 10px;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.shared-people-list,
+.shared-subtask-list {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.shared-person-item {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 11px;
+	border: 1px solid #edf0ed;
+	border-radius: 10px;
+	background: #fff;
+}
+
+.shared-person-copy {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.shared-person-name {
+	overflow-wrap: anywhere;
+	color: var(--ink);
+	font-size: 13px;
+	font-weight: 680;
+}
+
+.shared-person-role {
+	color: var(--muted);
+	font-size: 11px;
+}
+
+.shared-remove-button {
+	flex: 0 0 auto;
+	min-height: 36px;
+	padding-inline: 9px;
+	color: #964a3d;
+}
+
+.shared-invite-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: end;
+	gap: 10px;
+	margin-top: 15px;
+	padding-top: 15px;
+	border-top: 1px solid #edf0ed;
+}
+
+.shared-invite-form .form-field {
+	min-width: 0;
+}
+
+.shared-invite-form .button-primary {
+	white-space: nowrap;
+}
+
+.shared-subtasks-panel {
+	margin-top: 15px;
+}
+
+.shared-progress-heading {
+	align-items: end !important;
+}
+
+.shared-progress-copy {
+	color: var(--forest);
+	font-size: 13px;
+	font-weight: 720;
+	text-align: right;
+}
+
+.shared-progress-bar {
+	display: block;
+	width: 100%;
+	height: 12px;
+	margin: 4px 0 13px;
+	border: 0;
+	border-radius: 999px;
+	background: #e9efeb;
+	color: var(--forest-light);
+	appearance: none;
+}
+
+.shared-progress-bar::-webkit-progress-bar {
+	border-radius: 999px;
+	background: #e9efeb;
+}
+
+.shared-progress-bar::-webkit-progress-value {
+	border-radius: 999px;
+	background: var(--forest-light);
+}
+
+.shared-progress-bar::-moz-progress-bar {
+	border-radius: 999px;
+	background: var(--forest-light);
+}
+
+.shared-subtask-card {
+	min-width: 0;
+	padding: 15px;
+	border: 1px solid #e7ede8;
+	border-radius: 12px;
+	background: #fff;
+}
+
+.shared-subtask-top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.shared-subtask-top h3 {
+	margin: 1px 0 0;
+	color: var(--ink);
+	font-size: 15px;
+	font-weight: 720;
+	overflow-wrap: anywhere;
+}
+
+.shared-subtask-description {
+	margin: 8px 0;
+	color: var(--ink-soft);
+	font-size: 12px;
+	white-space: pre-wrap;
+}
+
+.shared-subtask-responsible {
+	margin: 0;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.shared-subtask-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 7px;
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid #edf0ed;
+}
+
+.shared-status-select {
+	min-height: 40px;
+	padding: 7px 10px;
+	border: 1px solid #cfdad2;
+	border-radius: 9px;
+	background: #fff;
+	color: var(--ink);
+	font: inherit;
+	font-size: 12px;
+}
+
+.shared-subtask-form {
+	margin-top: 16px;
+	padding: clamp(17px, 3vw, 24px);
+	border: 1px solid #dce8df;
+	border-radius: 13px;
+	background: #f7faf7;
+}
+
+.shared-form-heading h3 {
+	margin: 0 0 4px;
+	font-size: 16px;
+}
+
+.shared-form-heading p {
+	margin: 0 0 15px;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.shared-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 13px;
+}
+
+.shared-description-field {
+	grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+	.shared-columns {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (max-width: 430px) {
+	.shared-invite-form,
+	.shared-form-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.shared-invite-form .button-primary {
+		width: 100%;
+	}
+
+	.shared-progress-heading {
+		align-items: flex-start !important;
+		flex-direction: column;
+	}
+
+	.shared-progress-copy {
+		text-align: left;
+	}
+
+	.shared-subtask-top {
+		flex-direction: column;
+	}
+
+	.shared-subtask-actions > button,
+	.shared-subtask-actions > select {
+		flex: 1 1 auto;
+	}
+}

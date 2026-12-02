@@ -89,7 +89,7 @@ class TarefaServiceValidacaoTests {
 
 	@Test
 	void rejeitaEstadoNuloETrataRepeticaoDoEstadoAtualComoOperacaoSemEfeito() {
-		Tarefa tarefa = prepararTarefa(EstadoTarefa.ABERTA);
+		Tarefa tarefa = prepararTarefa(EstadoTarefa.ABERTA, true);
 
 		assertThatThrownBy(() -> tarefaService.alterarEstado("aluno@example.edu", 25L, null))
 				.isInstanceOf(TarefaDadosInvalidosException.class);
@@ -114,12 +114,22 @@ class TarefaServiceValidacaoTests {
 	}
 
 	private Tarefa prepararTarefa(EstadoTarefa estado) {
+		return prepararTarefa(estado, false);
+	}
+
+	private Tarefa prepararTarefa(EstadoTarefa estado, boolean respostaIncluiCriador) {
 		Usuario usuario = mock(Usuario.class);
 		when(usuario.getId()).thenReturn(12L);
+		if (respostaIncluiCriador) {
+			when(usuario.getNome()).thenReturn("Estudante");
+		}
 		when(usuarioRepository.findByEmailIgnoreCase("aluno@example.edu"))
 				.thenReturn(Optional.of(usuario));
 
 		Tarefa tarefa = mock(Tarefa.class);
+		if (respostaIncluiCriador) {
+			when(tarefa.getCriador()).thenReturn(usuario);
+		}
 		when(tarefa.getEstado()).thenReturn(estado);
 		when(tarefaRepository.findByIdAndCriador_IdForUpdate(25L, 12L)).thenReturn(Optional.of(tarefa));
 		return tarefa;

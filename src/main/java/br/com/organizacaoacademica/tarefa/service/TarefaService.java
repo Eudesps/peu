@@ -202,6 +202,7 @@ public class TarefaService {
 
 	private static TarefaResponse paraResposta(Tarefa tarefa) {
 		Disciplina disciplina = tarefa.getDisciplina();
+		Usuario criador = tarefa.getCriador();
 		return new TarefaResponse(
 				tarefa.getId(),
 				disciplina == null ? null : disciplina.getId(),
@@ -213,7 +214,9 @@ public class TarefaService {
 				tarefa.getPrioridade(),
 				tarefa.getEstado(),
 				tarefa.getCriadaEm(),
-				tarefa.getAtualizadaEm()
+				tarefa.getAtualizadaEm(),
+				criador.getId(),
+				criador.getNome()
 		);
 	}
 }

@@ -20,8 +20,21 @@
 	const taskDetailView = document.querySelector("#task-detail-view");
 	const taskDetailCard = document.querySelector("#task-detail-card");
 	const taskDetailMessage = document.querySelector("#task-detail-message");
+	const sharedListView = document.querySelector("#shared-list-view");
+	const sharedTaskList = document.querySelector("#shared-task-list");
+	const sharedListMessage = document.querySelector("#shared-list-message");
+	const sharedDetailView = document.querySelector("#shared-detail-view");
+	const sharedDetailContent = document.querySelector("#shared-detail-content");
+	const sharedDetailMessage = document.querySelector("#shared-detail-message");
+	const sharedSubtaskForm = document.querySelector("#shared-subtask-form");
+	const sharedSubtaskFormMessage = document.querySelector("#shared-subtask-form-message");
 	let ultimaPaginaAtiva = null;
 	let tarefaAtiva = null;
+	let contaAtual = null;
+	let tarefaCompartilhadaAtiva = null;
+	let participantesCompartilhada = [];
+	let subtarefasCompartilhada = [];
+	let subtarefaEmEdicaoId = null;
 
 	function pageIdFromHash() {
 		const requestedPage = window.location.hash.slice(1);
@@ -67,6 +80,9 @@
 		if (mudouPagina && activePageId === "tarefas") {
 			void mostrarListaTarefas();
 		}
+		if (mudouPagina && activePageId === "compartilhadas") {
+			void mostrarListaCompartilhadas();
+		}
 		ultimaPaginaAtiva = activePageId;
 	}
 
@@ -89,7 +105,11 @@
 			}
 
 			const account = await response.json();
+			contaAtual = account;
 			accountName.textContent = account.nome || "Conta conectada";
+			if (pageIdFromHash() === "compartilhadas") {
+				void mostrarListaCompartilhadas();
+			}
 		} catch {
 			accountName.textContent = "API indisponível";
 		}
@@ -503,6 +523,447 @@
 			botaoSalvar.textContent = "Salvar tarefa";
 		}
 	}
+
+	function rotuloEstadoSubtarefa(estado) {
+		return ({ PENDENTE: "Pendente", EM_ANDAMENTO: "Em andamento", CONCLUIDA: "Concluída" })[estado] || "Não definido";
+	}
+
+	function criarCartaoCompartilhada(tarefa) {
+		const card = document.createElement("article");
+		card.className = "task-card";
+
+		const top = document.createElement("div");
+		top.className = "task-card-top";
+		top.append(
+			criarBadge("Compartilhada", "task-type-badge task-type-shared"),
+			criarBadge(rotuloEstado(tarefa.estado), `task-status-badge ${classeEstado(tarefa.estado)}`)
+		);
+
+		const title = document.createElement("h2");
+		title.className = "task-card-title";
+		title.textContent = tarefa.titulo;
+
+		const description = document.createElement("p");
+		description.className = "task-card-description";
+		description.textContent = tarefa.descricao || "Sem descrição.";
+
+		const metadata = document.createElement("div");
+		metadata.className = "task-card-metadata";
+		metadata.append(
+			criarMetadado("Responsável principal", tarefa.criadorNome || "Não identificado"),
+			criarMetadado("Prazo", formatarDataLocal(tarefa.prazo)),
+			criarMetadado("Disciplina", tarefa.disciplinaNome || "Sem disciplina"),
+			criarMetadado("Prioridade", rotuloPrioridade(tarefa.prioridade))
+		);
+
+		const actions = document.createElement("div");
+		actions.className = "task-card-actions";
+		const openButton = document.createElement("button");
+		openButton.type = "button";
+		openButton.className = "button-primary";
+		openButton.dataset.sharedAction = "open";
+		openButton.dataset.taskId = tarefa.id;
+		openButton.textContent = "Ver grupo e progresso";
+		actions.append(openButton);
+		card.append(top, title, description, metadata, actions);
+		return card;
+	}
+
+	async function carregarTarefasCompartilhadas() {
+		definirFeedback(sharedListMessage, "Carregando tarefas compartilhadas…");
+		sharedTaskList.setAttribute("aria-busy", "true");
+		sharedTaskList.replaceChildren();
+		try {
+			const tarefas = await requisitarApi("/api/v1/tarefas");
+			if (!Array.isArray(tarefas)) {
+				throw new Error("A API retornou uma lista de tarefas inválida.");
+			}
+			const compartilhadas = tarefas.filter((tarefa) => tarefa.tipo === "COMPARTILHADA");
+			compartilhadas.forEach((tarefa) => sharedTaskList.append(criarCartaoCompartilhada(tarefa)));
+			definirFeedback(sharedListMessage, compartilhadas.length === 0
+					? "Não há tarefas compartilhadas acessíveis para sua conta."
+					: `${compartilhadas.length} ${compartilhadas.length === 1 ? "tarefa compartilhada encontrada" : "tarefas compartilhadas encontradas"}.`);
+		} catch (error) {
+			definirFeedback(sharedListMessage, error.message, "error");
+		} finally {
+			sharedTaskList.setAttribute("aria-busy", "false");
+		}
+	}
+
+	async function mostrarListaCompartilhadas() {
+		sharedListView.hidden = false;
+		sharedDetailView.hidden = true;
+		tarefaCompartilhadaAtiva = null;
+		await carregarTarefasCompartilhadas();
+		document.querySelector("#heading-compartilhadas").focus({ preventScroll: true });
+	}
+
+	function ehCriadorDaCompartilhada() {
+		return Boolean(contaAtual && tarefaCompartilhadaAtiva
+				&& String(contaAtual.id) === String(tarefaCompartilhadaAtiva.criadorId));
+	}
+
+	function adicionarOpcaoResponsavel(select, id, nome) {
+		const option = document.createElement("option");
+		option.value = String(id);
+		option.textContent = nome;
+		select.append(option);
+	}
+
+	function preencherResponsaveisSubtarefa(responsavelId = null) {
+		const select = document.querySelector("#shared-subtask-assignee");
+		select.replaceChildren();
+		const semResponsavel = document.createElement("option");
+		semResponsavel.value = "";
+		semResponsavel.textContent = "Sem responsável";
+		select.append(semResponsavel);
+		adicionarOpcaoResponsavel(select, tarefaCompartilhadaAtiva.criadorId, `${tarefaCompartilhadaAtiva.criadorNome} (principal)`);
+		participantesCompartilhada.forEach((participante) => {
+			adicionarOpcaoResponsavel(select, participante.usuarioId, participante.nome);
+		});
+		select.value = responsavelId == null ? "" : String(responsavelId);
+	}
+
+	function renderizarParticipantes(convitesPendentes) {
+		const owner = ehCriadorDaCompartilhada();
+		const lista = document.querySelector("#shared-participants-list");
+		lista.replaceChildren();
+		document.querySelector("#shared-participant-count").textContent = String(participantesCompartilhada.length);
+		document.querySelector("#shared-participants-message").textContent = participantesCompartilhada.length === 0
+				? "Ainda não há participantes com convite aceito."
+				: "Estas pessoas têm acesso ativo à tarefa.";
+
+		participantesCompartilhada.forEach((participante) => {
+			const item = document.createElement("li");
+			item.className = "shared-person-item";
+			const name = document.createElement("span");
+			name.className = "shared-person-name";
+			name.textContent = participante.nome;
+			const role = document.createElement("span");
+			role.className = "shared-person-role";
+			role.textContent = "Participante";
+			const copy = document.createElement("div");
+			copy.className = "shared-person-copy";
+			copy.append(name, role);
+			item.append(copy);
+			if (owner && tarefaCompartilhadaAtiva.estado === "ABERTA") {
+				const remove = document.createElement("button");
+				remove.type = "button";
+				remove.className = "button-text shared-remove-button";
+				remove.dataset.sharedAction = "remove-participant";
+				remove.dataset.participantId = participante.usuarioId;
+				remove.textContent = "Remover";
+				remove.setAttribute("aria-label", `Remover ${participante.nome} da tarefa`);
+				item.append(remove);
+			}
+			lista.append(item);
+		});
+
+		const invitesPanel = document.querySelector("#shared-invites-panel");
+		invitesPanel.hidden = !owner;
+		document.querySelector("#shared-invite-form").hidden = !owner || tarefaCompartilhadaAtiva.estado !== "ABERTA";
+		const invitesList = document.querySelector("#shared-invites-list");
+		invitesList.replaceChildren();
+		document.querySelector("#shared-invite-count").textContent = String(convitesPendentes.length);
+		document.querySelector("#shared-invites-message").textContent = convitesPendentes.length === 0
+				? "Não há convites aguardando resposta."
+				: "Somente o criador pode consultar ou cancelar estes convites.";
+		convitesPendentes.forEach((convite) => {
+			const item = document.createElement("li");
+			item.className = "shared-person-item";
+			const copy = document.createElement("div");
+			copy.className = "shared-person-copy";
+			const email = document.createElement("span");
+			email.className = "shared-person-name";
+			email.textContent = convite.emailConvidado;
+			const status = document.createElement("span");
+			status.className = "shared-person-role";
+			status.textContent = "Pendente";
+			copy.append(email, status);
+			item.append(copy);
+			if (tarefaCompartilhadaAtiva.estado === "ABERTA") {
+				const cancel = document.createElement("button");
+				cancel.type = "button";
+				cancel.className = "button-text shared-remove-button";
+				cancel.dataset.sharedAction = "cancel-invite";
+				cancel.dataset.inviteId = convite.id;
+				cancel.textContent = "Cancelar";
+				cancel.setAttribute("aria-label", `Cancelar convite para ${convite.emailConvidado}`);
+				item.append(cancel);
+			}
+			invitesList.append(item);
+		});
+	}
+
+	function criarOpcaoEstadoSubtarefa(estadoAtual) {
+		const select = document.createElement("select");
+		select.className = "shared-status-select";
+		select.setAttribute("aria-label", "Novo status da subtarefa");
+		["PENDENTE", "EM_ANDAMENTO", "CONCLUIDA"].forEach((estado) => {
+			const option = document.createElement("option");
+			option.value = estado;
+			option.textContent = rotuloEstadoSubtarefa(estado);
+			select.append(option);
+		});
+		select.value = estadoAtual;
+		return select;
+	}
+
+	function renderizarSubtarefas() {
+		const lista = document.querySelector("#shared-subtask-list");
+		const total = subtarefasCompartilhada.length;
+		const concluidas = subtarefasCompartilhada.filter((subtarefa) => subtarefa.estado === "CONCLUIDA").length;
+		const percentual = total === 0 ? 0 : Math.round((concluidas / total) * 100);
+		const progress = document.querySelector("#shared-progress-bar");
+		progress.value = percentual;
+		progress.textContent = `${percentual}%`;
+		document.querySelector("#shared-progress-copy").textContent = total === 0
+				? "Nenhuma subtarefa definida"
+				: `${concluidas} de ${total} concluídas · ${percentual}%`;
+		document.querySelector("#shared-subtasks-message").textContent = total === 0
+				? "O progresso é calculado pelas subtarefas concluídas; ele não altera o status geral da tarefa."
+				: "O status geral da tarefa permanece independente deste progresso.";
+		lista.replaceChildren();
+
+		const owner = ehCriadorDaCompartilhada();
+		const tarefaAberta = tarefaCompartilhadaAtiva.estado === "ABERTA";
+		subtarefasCompartilhada.forEach((subtarefa) => {
+			const card = document.createElement("article");
+			card.className = "shared-subtask-card";			card.dataset.subtaskId = subtarefa.id;
+			const top = document.createElement("div");
+			top.className = "shared-subtask-top";
+			const title = document.createElement("h3");
+			title.textContent = subtarefa.titulo;
+			const state = criarBadge(rotuloEstadoSubtarefa(subtarefa.estado), `task-status-badge ${subtarefa.estado === "CONCLUIDA" ? "task-status-completed" : "task-status-open"}`);
+			top.append(title, state);
+			const description = document.createElement("p");
+			description.className = "shared-subtask-description";
+			description.textContent = subtarefa.descricao || "Sem descrição.";
+			const responsible = document.createElement("p");
+			responsible.className = "shared-subtask-responsible";
+			responsible.textContent = `Responsável: ${subtarefa.responsavelNome || "Não atribuída"}`;
+			card.append(top, description, responsible);
+
+			const actions = document.createElement("div");
+			actions.className = "shared-subtask-actions";
+			if (tarefaAberta && (owner || String(subtarefa.responsavelId) === String(contaAtual?.id))) {
+				const statusSelect = criarOpcaoEstadoSubtarefa(subtarefa.estado);
+				const update = document.createElement("button");
+				update.type = "button";
+				update.className = "button-secondary";
+				update.dataset.sharedAction = "update-progress";
+				update.dataset.subtaskId = subtarefa.id;
+				update.textContent = "Atualizar progresso";
+				actions.append(statusSelect, update);
+			}
+			if (owner && tarefaAberta) {
+				const edit = document.createElement("button");
+				edit.type = "button";
+				edit.className = "button-text";
+				edit.dataset.sharedAction = "edit-subtask";
+				edit.dataset.subtaskId = subtarefa.id;
+				edit.textContent = "Editar atribuição";
+				const remove = document.createElement("button");
+				remove.type = "button";
+				remove.className = "button-text shared-remove-button";
+				remove.dataset.sharedAction = "delete-subtask";
+				remove.dataset.subtaskId = subtarefa.id;
+				remove.textContent = "Excluir";
+				actions.append(edit, remove);
+			}
+			if (actions.childElementCount > 0) {
+				card.append(actions);
+			}
+			lista.append(card);
+		});
+
+		sharedSubtaskForm.hidden = !owner || !tarefaAberta;
+		if (!owner || !tarefaAberta) {
+			resetarFormularioSubtarefa();
+		}
+	}
+
+	function renderizarDetalhesCompartilhada(convitesPendentes, mensagem = "") {
+		const tarefa = tarefaCompartilhadaAtiva;
+		document.querySelector("#shared-detail-title").textContent = tarefa.titulo;
+		document.querySelector("#shared-task-title").textContent = tarefa.titulo;
+		document.querySelector("#shared-task-description").textContent = tarefa.descricao || "Sem descrição informada.";
+		document.querySelector("#shared-task-owner").textContent = tarefa.criadorNome || "Não identificado";
+		document.querySelector("#shared-task-discipline").textContent = tarefa.disciplinaNome || "Sem disciplina";
+		document.querySelector("#shared-task-deadline").textContent = formatarDataLocal(tarefa.prazo);
+		document.querySelector("#shared-task-priority").textContent = rotuloPrioridade(tarefa.prioridade);
+		const status = document.querySelector("#shared-task-status");
+		status.textContent = rotuloEstado(tarefa.estado);
+		status.className = `task-status-badge ${classeEstado(tarefa.estado)}`;
+		renderizarParticipantes(convitesPendentes);
+		preencherResponsaveisSubtarefa();
+		renderizarSubtarefas();
+		definirFeedback(sharedDetailMessage, mensagem, mensagem ? "success" : "info");
+		sharedDetailContent.hidden = false;
+		document.querySelector("#shared-task-title").focus({ preventScroll: true });
+	}
+
+	async function abrirDetalhesCompartilhada(tarefaId, mensagem = "") {
+		sharedListView.hidden = true;
+		sharedDetailView.hidden = false;
+		sharedDetailContent.hidden = true;
+		definirFeedback(sharedDetailMessage, "Carregando participantes, convites e subtarefas…");
+		document.querySelector("#shared-detail-title").focus({ preventScroll: true });
+		try {
+			const tarefa = await requisitarApi(`/api/v1/tarefas/${tarefaId}`);
+			if (tarefa.tipo !== "COMPARTILHADA") {
+				throw new Error("Esta tarefa não é compartilhada.");
+			}
+			const [participantes, subtarefas] = await Promise.all([
+				requisitarApi(`/api/v1/tarefas/${tarefaId}/participantes`),
+				requisitarApi(`/api/v1/tarefas/${tarefaId}/subtarefas`),
+			]);
+			const souCriador = contaAtual && String(contaAtual.id) === String(tarefa.criadorId);
+			const convites = souCriador
+					? await requisitarApi(`/api/v1/tarefas/${tarefaId}/convites`)
+					: [];
+			tarefaCompartilhadaAtiva = tarefa;
+			participantesCompartilhada = Array.isArray(participantes) ? participantes : [];
+			subtarefasCompartilhada = Array.isArray(subtarefas) ? subtarefas : [];
+			renderizarDetalhesCompartilhada(convites.filter((convite) => convite.estado === "PENDENTE"), mensagem);
+		} catch (error) {
+			tarefaCompartilhadaAtiva = null;
+			sharedDetailContent.hidden = true;
+			definirFeedback(sharedDetailMessage, error.message, "error");
+		}
+	}
+
+	async function alterarDadosCompartilhada(caminho, metodo, payload, sucesso) {
+		const csrf = await obterCsrf();
+		const opcoes = { method: metodo, headers: { [csrf.headerName]: csrf.token } };
+		if (payload !== undefined) {
+			opcoes.body = JSON.stringify(payload);
+		}
+		await requisitarApi(caminho, opcoes);
+		await abrirDetalhesCompartilhada(tarefaCompartilhadaAtiva.id, sucesso);
+	}
+
+	function resetarFormularioSubtarefa() {
+		sharedSubtaskForm.reset();
+		subtarefaEmEdicaoId = null;
+		document.querySelector("#shared-subtask-form-title").textContent = "Nova subtarefa";
+		document.querySelector("#save-shared-subtask").textContent = "Adicionar subtarefa";
+		document.querySelector("#cancel-shared-subtask-edit").hidden = true;
+		if (tarefaCompartilhadaAtiva) {
+			preencherResponsaveisSubtarefa();
+		}
+		definirFeedback(sharedSubtaskFormMessage, "");
+	}
+
+	function editarSubtarefaNoFormulario(subtarefaId) {
+		const subtarefa = subtarefasCompartilhada.find((item) => String(item.id) === String(subtarefaId));
+		if (!subtarefa) {
+			return;
+		}
+		subtarefaEmEdicaoId = subtarefa.id;
+		document.querySelector("#shared-subtask-title").value = subtarefa.titulo;
+		document.querySelector("#shared-subtask-description").value = subtarefa.descricao || "";
+		preencherResponsaveisSubtarefa(subtarefa.responsavelId);
+		document.querySelector("#shared-subtask-form-title").textContent = "Editar subtarefa";
+		document.querySelector("#save-shared-subtask").textContent = "Salvar alterações";
+		document.querySelector("#cancel-shared-subtask-edit").hidden = false;
+		document.querySelector("#shared-subtask-title").focus();
+	}
+
+	sharedSubtaskForm.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		if (!sharedSubtaskForm.reportValidity() || !tarefaCompartilhadaAtiva) {
+			return;
+		}
+		const button = document.querySelector("#save-shared-subtask");
+		button.disabled = true;
+		const payload = {
+			titulo: document.querySelector("#shared-subtask-title").value,
+			descricao: document.querySelector("#shared-subtask-description").value,
+			responsavelId: document.querySelector("#shared-subtask-assignee").value
+					? Number(document.querySelector("#shared-subtask-assignee").value) : null,
+		};
+		const editando = subtarefaEmEdicaoId !== null;
+		const caminho = editando
+				? `/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/subtarefas/${subtarefaEmEdicaoId}`
+				: `/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/subtarefas`;
+		try {
+			await alterarDadosCompartilhada(caminho, editando ? "PUT" : "POST", payload,
+					editando ? "Subtarefa atualizada." : "Subtarefa adicionada.");
+			resetarFormularioSubtarefa();
+		} catch (error) {
+			definirFeedback(sharedSubtaskFormMessage, error.message, "error");
+		} finally {
+			button.disabled = false;
+		}
+	});
+
+	document.querySelector("#shared-invite-form").addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const form = event.currentTarget;
+		if (!form.reportValidity() || !tarefaCompartilhadaAtiva) {
+			return;
+		}
+		const button = document.querySelector("#send-shared-invite");
+		button.disabled = true;
+		try {
+			await alterarDadosCompartilhada(`/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/convites`, "POST", {
+				email: document.querySelector("#shared-invite-email").value,
+			}, "Convite enviado.");
+			form.reset();
+		} catch (error) {
+			definirFeedback(sharedDetailMessage, error.message, "error");
+		} finally {
+			button.disabled = false;
+		}
+	});
+
+	sharedTaskList.addEventListener("click", (event) => {
+		const button = event.target.closest('button[data-shared-action="open"]');
+		if (button) {
+			void abrirDetalhesCompartilhada(button.dataset.taskId);
+		}
+	});
+
+	sharedDetailView.addEventListener("click", async (event) => {
+		const button = event.target.closest("button[data-shared-action]");
+		if (!button || !tarefaCompartilhadaAtiva) {
+			return;
+		}
+		const action = button.dataset.sharedAction;
+		try {
+			if (action === "remove-participant") {
+				if (!window.confirm("Remover esta pessoa? O acesso será revogado e as subtarefas ficarão sem responsável.")) return;
+				await alterarDadosCompartilhada(`/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/participantes/${button.dataset.participantId}`,
+						"DELETE", undefined, "Participante removido.");
+			} else if (action === "cancel-invite") {
+				if (!window.confirm("Cancelar este convite pendente?")) return;
+				await alterarDadosCompartilhada(`/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/convites/${button.dataset.inviteId}`,
+						"DELETE", undefined, "Convite cancelado.");
+			} else if (action === "edit-subtask") {
+				editarSubtarefaNoFormulario(button.dataset.subtaskId);
+			} else if (action === "delete-subtask") {
+				if (!window.confirm("Excluir esta subtarefa? Esta ação não pode ser desfeita.")) return;
+				await alterarDadosCompartilhada(`/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/subtarefas/${button.dataset.subtaskId}`,
+						"DELETE", undefined, "Subtarefa excluída.");
+			} else if (action === "update-progress") {
+				const card = button.closest(".shared-subtask-card");
+				const estado = card.querySelector(".shared-status-select").value;
+				await alterarDadosCompartilhada(`/api/v1/tarefas/${tarefaCompartilhadaAtiva.id}/subtarefas/${button.dataset.subtaskId}/progresso`,
+						"PATCH", { estado }, "Progresso atualizado.");
+			}
+		} catch (error) {
+			definirFeedback(sharedDetailMessage, error.message, "error");
+		}
+	});
+
+	document.querySelector("#refresh-shared-list").addEventListener("click", () => {
+		void mostrarListaCompartilhadas();
+	});
+	document.querySelector("#back-to-shared-list").addEventListener("click", () => {
+		void mostrarListaCompartilhadas();
+	});
+	document.querySelector("#cancel-shared-subtask-edit").addEventListener("click", resetarFormularioSubtarefa);
 
 	document.querySelector("#create-task-button").addEventListener("click", () => {
 		void abrirFormulario();
