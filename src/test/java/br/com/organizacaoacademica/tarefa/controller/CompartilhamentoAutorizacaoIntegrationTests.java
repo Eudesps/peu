@@ -152,6 +152,55 @@ class CompartilhamentoAutorizacaoIntegrationTests {
 	}
 
 	@Test
+	void criadorAcompanhaTodasAsSubtarefasEEstadoGeralSoMudaComConclusaoExplicita() throws Exception {
+		SessaoUsuario criador = criarUsuarioAutenticado();
+		SessaoUsuario responsavelUm = criarUsuarioAutenticado();
+		SessaoUsuario responsavelDois = criarUsuarioAutenticado();
+		long tarefaId = criarTarefa(criador, TipoTarefa.COMPARTILHADA, "Apresentacao em grupo");
+		convidarEAceitar(criador, responsavelUm, tarefaId);
+		convidarEAceitar(criador, responsavelDois, tarefaId);
+		long primeiraSubtarefa = criarSubtarefa(criador, tarefaId,
+				new SubtarefaRequest("Pesquisa", null, responsavelUm.id()));
+		long segundaSubtarefa = criarSubtarefa(criador, tarefaId,
+				new SubtarefaRequest("Slides", null, responsavelDois.id()));
+
+		alterarProgresso(responsavelUm, tarefaId, primeiraSubtarefa, EstadoSubtarefa.EM_ANDAMENTO)
+				.andExpect(status().isOk());
+		alterarEstado(responsavelUm, tarefaId, EstadoTarefa.CONCLUIDA)
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/v1/tarefas/{id}", tarefaId).session(criador.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("ABERTA"));
+		mockMvc.perform(get("/api/v1/tarefas/{tarefaId}/subtarefas", tarefaId).session(criador.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(2)))
+				.andExpect(jsonPath("$[0].estado").value("EM_ANDAMENTO"))
+				.andExpect(jsonPath("$[1].estado").value("PENDENTE"));
+
+		alterarEstado(criador, tarefaId, EstadoTarefa.CONCLUIDA)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("OPEN_SUBTASKS_REMAIN"));
+		mockMvc.perform(get("/api/v1/tarefas/{id}", tarefaId).session(criador.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("ABERTA"));
+
+		alterarProgresso(criador, tarefaId, segundaSubtarefa, EstadoSubtarefa.EM_ANDAMENTO)
+				.andExpect(status().isOk());
+		alterarProgresso(criador, tarefaId, primeiraSubtarefa, EstadoSubtarefa.CONCLUIDA)
+				.andExpect(status().isOk());
+		alterarProgresso(criador, tarefaId, segundaSubtarefa, EstadoSubtarefa.CONCLUIDA)
+				.andExpect(status().isOk());
+		mockMvc.perform(get("/api/v1/tarefas/{id}", tarefaId).session(criador.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("ABERTA"));
+
+		alterarEstado(criador, tarefaId, EstadoTarefa.CONCLUIDA)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("CONCLUIDA"));
+	}
+
+	@Test
 	void convidadoPendenteEOtherUsuarioNaoConsultamTarefaNemSubtarefas() throws Exception {
 		SessaoUsuario criador = criarUsuarioAutenticado();
 		SessaoUsuario pendente = criarUsuarioAutenticado();
