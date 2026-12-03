@@ -1,10 +1,13 @@
 package br.com.organizacaoacademica.tarefa.controller;
 
 import br.com.organizacaoacademica.disciplina.dto.DisciplinaRequest;
+import br.com.organizacaoacademica.tarefa.dto.ConviteTarefaRequest;
+import br.com.organizacaoacademica.tarefa.dto.RespostaConviteRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaAtualizarRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaCriarRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaEstadoRequest;
 import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
+import br.com.organizacaoacademica.tarefa.entity.EstadoConvite;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.TipoTarefa;
 import br.com.organizacaoacademica.tarefa.repository.TarefaRepository;
@@ -164,6 +167,71 @@ class TarefaFlowIntegrationTests {
 					.param("disciplinaId", String.valueOf(disciplinaAlheia)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void listaCombinaTipoComDisciplinaStatusPrioridadeEPrazo() throws Exception {
+		SessaoUsuario usuario = criarUsuarioAutenticado();
+		long disciplinaId = criarDisciplina(usuario, "Biologia");
+		long tarefaIndividual = criarTarefa(usuario, new TarefaCriarRequest(
+				TipoTarefa.INDIVIDUAL, "Revisar anotações", null, disciplinaId,
+				LocalDate.of(2026, 12, 10), PrioridadeTarefa.ALTA));
+		long tarefaCompartilhada = criarTarefa(usuario, new TarefaCriarRequest(
+				TipoTarefa.COMPARTILHADA, "Preparar seminário", null, disciplinaId,
+				LocalDate.of(2026, 12, 11), PrioridadeTarefa.ALTA));
+		criarTarefa(usuario, new TarefaCriarRequest(
+				TipoTarefa.INDIVIDUAL, "Prazo fora do intervalo", null, disciplinaId,
+				LocalDate.of(2027, 1, 5), PrioridadeTarefa.ALTA));
+
+		for (String tipo : new String[]{"INDIVIDUAL", "COMPARTILHADA"}) {
+			long tarefaEsperada = tipo.equals("INDIVIDUAL") ? tarefaIndividual : tarefaCompartilhada;
+			mockMvc.perform(get("/api/v1/tarefas")
+						.session(usuario.sessao())
+						.param("disciplinaId", String.valueOf(disciplinaId))
+						.param("prazoInicio", "2026-12-01")
+						.param("prazoFim", "2026-12-31")
+						.param("prioridade", "ALTA")
+						.param("estado", "ABERTA")
+						.param("tipo", tipo))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$", hasSize(1)))
+					.andExpect(jsonPath("$[0].id").value(tarefaEsperada))
+					.andExpect(jsonPath("$[0].tipo").value(tipo));
+		}
+	}
+
+	@Test
+	void opcoesDeDisciplinaIncluemTarefasCompartilhadasAcessiveisSemExporOutras() throws Exception {
+		SessaoUsuario criador = criarUsuarioAutenticado();
+		SessaoUsuario participante = criarUsuarioAutenticado();
+		SessaoUsuario convitePendente = criarUsuarioAutenticado();
+		SessaoUsuario outraPessoa = criarUsuarioAutenticado();
+		long disciplinaDoGrupo = criarDisciplina(criador, "Projeto de ecologia");
+		long tarefaCompartilhada = criarTarefa(criador, new TarefaCriarRequest(
+				TipoTarefa.COMPARTILHADA, "Pesquisa de campo", null, disciplinaDoGrupo,
+				LocalDate.of(2026, 12, 20), PrioridadeTarefa.MEDIA));
+		convidarEAceitar(criador, participante, tarefaCompartilhada);
+		convidar(criador, convitePendente, tarefaCompartilhada);
+		long disciplinaPrivada = criarDisciplina(outraPessoa, "Disciplina privada");
+		criarTarefa(outraPessoa, new TarefaCriarRequest(
+				TipoTarefa.INDIVIDUAL, "Atividade particular", null, disciplinaPrivada,
+				LocalDate.of(2026, 12, 20), PrioridadeTarefa.MEDIA));
+
+		for (SessaoUsuario usuarioComAcesso : new SessaoUsuario[]{criador, participante}) {
+			mockMvc.perform(get("/api/v1/tarefas/filtros/disciplinas").session(usuarioComAcesso.sessao()))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$", hasSize(1)))
+					.andExpect(jsonPath("$[0].id").value(disciplinaDoGrupo))
+					.andExpect(jsonPath("$[0].nome").value("Projeto de ecologia"));
+		}
+		mockMvc.perform(get("/api/v1/tarefas/filtros/disciplinas").session(convitePendente.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(0)));
+		mockMvc.perform(get("/api/v1/tarefas/filtros/disciplinas").session(outraPessoa.sessao()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].id").value(disciplinaPrivada))
+				.andExpect(jsonPath("$[0].nome").value("Disciplina privada"));
 	}
 
 	@Test
@@ -401,6 +469,8 @@ class TarefaFlowIntegrationTests {
 		mockMvc.perform(get("/api/v1/tarefas").session(csrf.sessao()))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+		mockMvc.perform(get("/api/v1/tarefas/filtros/disciplinas").session(csrf.sessao()))
+				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/v1/tarefas/{id}", 1L).session(csrf.sessao()))
 				.andExpect(status().isUnauthorized());
 
@@ -602,6 +672,29 @@ class TarefaFlowIntegrationTests {
 				.andExpect(jsonPath("$.estado").value(estado.name()));
 	}
 
+	private void convidarEAceitar(SessaoUsuario criador, SessaoUsuario participante, long tarefaId) throws Exception {
+		long conviteId = convidar(criador, participante, tarefaId);
+		Csrf csrf = obterCsrf(participante.sessao());
+		mockMvc.perform(patch("/api/v1/convites/{id}/resposta", conviteId)
+					.session(csrf.sessao())
+					.header(csrf.header(), csrf.token())
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(jsonMapper.writeValueAsString(new RespostaConviteRequest(EstadoConvite.ACEITO))))
+				.andExpect(status().isOk());
+	}
+
+	private long convidar(SessaoUsuario criador, SessaoUsuario convidado, long tarefaId) throws Exception {
+		Csrf csrf = obterCsrf(criador.sessao());
+		MvcResult result = mockMvc.perform(post("/api/v1/tarefas/{id}/convites", tarefaId)
+					.session(csrf.sessao())
+					.header(csrf.header(), csrf.token())
+					.contentType(MediaType.APPLICATION_JSON)
+					.content(jsonMapper.writeValueAsString(new ConviteTarefaRequest(convidado.email()))))
+				.andExpect(status().isCreated())
+				.andReturn();
+		return jsonMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+	}
+
 	private TarefaCriarRequest tarefaBasica(String titulo) {
 		return new TarefaCriarRequest(
 				TipoTarefa.INDIVIDUAL, titulo, null, null,
@@ -626,7 +719,7 @@ class TarefaFlowIntegrationTests {
 					.content(jsonMapper.writeValueAsString(new LoginRequest(email, SENHA))))
 				.andExpect(status().isOk())
 				.andReturn();
-		return new SessaoUsuario((MockHttpSession) login.getRequest().getSession(false));
+		return new SessaoUsuario(email, (MockHttpSession) login.getRequest().getSession(false));
 	}
 
 	private Csrf obterCsrf(MockHttpSession sessao) throws Exception {
@@ -642,7 +735,7 @@ class TarefaFlowIntegrationTests {
 				token.get("token").asText());
 	}
 
-	private record SessaoUsuario(MockHttpSession sessao) {
+	private record SessaoUsuario(String email, MockHttpSession sessao) {
 	}
 
 	private record Csrf(MockHttpSession sessao, String header, String token) {

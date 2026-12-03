@@ -168,6 +168,24 @@
 							<p class="view-caption">Tarefas que você criou ou às quais tem acesso.</p>
 							<button class="button-primary" id="create-task-button" type="button">Nova tarefa</button>
 						</div>
+						<form class="task-filters" id="task-filters">
+							<div class="task-filter-grid">
+								<div class="form-field"><label for="filter-discipline">Disciplina</label><select id="filter-discipline" name="disciplinaId"><option value="">Todas as disciplinas</option></select></div>
+								<div class="form-field"><label for="filter-status">Status</label><select id="filter-status" name="estado"><option value="">Todos os status</option><option value="ABERTA">Aberta</option><option value="CONCLUIDA">Conclu&iacute;da</option></select></div>
+								<div class="form-field"><label for="filter-priority">Prioridade</label><select id="filter-priority" name="prioridade"><option value="">Todas</option><option value="BAIXA">Baixa</option><option value="MEDIA">M&eacute;dia</option><option value="ALTA">Alta</option></select></div>
+								<div class="form-field"><label for="filter-type">Tipo</label><select id="filter-type" name="tipo"><option value="">Todos</option><option value="INDIVIDUAL">Individual</option><option value="COMPARTILHADA">Compartilhada</option></select></div>
+								<div class="form-field"><label for="filter-due-start">Prazo a partir de</label><input id="filter-due-start" name="prazoInicio" type="date"></div>
+								<div class="form-field"><label for="filter-due-end">Prazo at&eacute;</label><input id="filter-due-end" name="prazoFim" type="date"></div>
+							</div>
+							<div class="task-filter-footer">
+								<div class="task-filter-sort">
+									<div class="form-field"><label for="filter-sort">Ordenar por</label><select id="filter-sort" name="ordenarPor"><option value="PRAZO">Prazo</option><option value="DISCIPLINA">Disciplina</option><option value="PRIORIDADE">Prioridade</option><option value="ESTADO">Status</option></select></div>
+									<div class="form-field"><label for="filter-direction">Ordem</label><select id="filter-direction" name="direcao"><option value="ASC">Crescente</option><option value="DESC">Decrescente</option></select></div>
+								</div>
+								<div class="task-filter-actions"><button class="button-primary" id="apply-task-filters" type="submit">Aplicar filtros</button><button class="button-secondary" id="clear-task-filters" type="button">Limpar</button></div>
+							</div>
+							<p class="field-hint" id="task-filter-message" role="status" aria-live="polite"></p>
+						</form>
 						<p class="task-feedback" id="task-list-message" role="status" aria-live="polite">Carregando tarefas…</p>
 						<div class="task-list" id="task-list" aria-busy="true"></div>
 					</div>

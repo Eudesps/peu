@@ -6,6 +6,7 @@ import br.com.organizacaoacademica.disciplina.service.DisciplinaNaoEncontradaExc
 import br.com.organizacaoacademica.tarefa.OrdenacaoTarefa;
 import br.com.organizacaoacademica.tarefa.dto.TarefaAtualizarRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaCriarRequest;
+import br.com.organizacaoacademica.tarefa.dto.DisciplinaTarefaFiltroResponse;
 import br.com.organizacaoacademica.tarefa.dto.TarefaResponse;
 import br.com.organizacaoacademica.tarefa.entity.ConviteTarefa;
 import br.com.organizacaoacademica.tarefa.entity.EstadoConvite;
@@ -13,6 +14,7 @@ import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
 import br.com.organizacaoacademica.tarefa.entity.EstadoSubtarefa;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.Tarefa;
+import br.com.organizacaoacademica.tarefa.entity.TipoTarefa;
 import br.com.organizacaoacademica.tarefa.repository.TarefaRepository;
 import br.com.organizacaoacademica.tarefa.repository.ConviteTarefaRepository;
 import br.com.organizacaoacademica.tarefa.repository.SubtarefaRepository;
@@ -57,6 +59,7 @@ public class TarefaService {
 			LocalDate prazoFim,
 			PrioridadeTarefa prioridade,
 			EstadoTarefa estado,
+			TipoTarefa tipo,
 			OrdenacaoTarefa ordenarPor,
 			Sort.Direction direcao
 	) {
@@ -66,10 +69,16 @@ public class TarefaService {
 		}
 		Long usuarioId = buscarUsuario(emailAutenticado).getId();
 		return tarefaRepository.buscarComFiltrosAcessiveisAoUsuario(
-				usuarioId, disciplinaId, prazoInicio, prazoFim, prioridade, estado, ordenarPor, direcao)
+				usuarioId, disciplinaId, prazoInicio, prazoFim, prioridade, estado, tipo, ordenarPor, direcao)
 				.stream()
 				.map(TarefaService::paraResposta)
 				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<DisciplinaTarefaFiltroResponse> listarDisciplinasFiltro(String emailAutenticado) {
+		Long usuarioId = buscarUsuario(emailAutenticado).getId();
+		return tarefaRepository.buscarDisciplinasAcessiveis(usuarioId);
 	}
 
 	@Transactional(readOnly = true)

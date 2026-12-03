@@ -1,10 +1,12 @@
 package br.com.organizacaoacademica.tarefa.repository;
 
 import br.com.organizacaoacademica.tarefa.OrdenacaoTarefa;
+import br.com.organizacaoacademica.tarefa.dto.DisciplinaTarefaFiltroResponse;
 import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.ParticipanteTarefa;
 import br.com.organizacaoacademica.tarefa.entity.Tarefa;
+import br.com.organizacaoacademica.tarefa.entity.TipoTarefa;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
@@ -14,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,6 +28,23 @@ import java.util.Optional;
 
 /** Consultas de tarefas com opções de escopo pelo usuário criador. */
 public interface TarefaRepository extends JpaRepository<Tarefa, Long>, JpaSpecificationExecutor<Tarefa> {
+
+	@Override
+	@EntityGraph(attributePaths = {"criador", "disciplina"})
+	List<Tarefa> findAll(Specification<Tarefa> specification);
+
+	@Query("""
+			select distinct new br.com.organizacaoacademica.tarefa.dto.DisciplinaTarefaFiltroResponse(
+				tarefa.disciplina.id, tarefa.disciplina.nome)
+			from Tarefa tarefa
+			where tarefa.disciplina is not null
+			  and (tarefa.criador.id = :usuarioId or exists (
+				  select participante.id from ParticipanteTarefa participante
+				  where participante.tarefa = tarefa and participante.usuario.id = :usuarioId
+			  ))
+			order by tarefa.disciplina.nome
+			""")
+	List<DisciplinaTarefaFiltroResponse> buscarDisciplinasAcessiveis(@Param("usuarioId") Long usuarioId);
 
 	@Query("""
 			select count(tarefa) from Tarefa tarefa
@@ -85,6 +105,7 @@ public interface TarefaRepository extends JpaRepository<Tarefa, Long>, JpaSpecif
 			LocalDate prazoFim,
 			PrioridadeTarefa prioridade,
 			EstadoTarefa estado,
+			TipoTarefa tipo,
 			OrdenacaoTarefa ordenarPor,
 			Sort.Direction direcao
 	) {
@@ -115,6 +136,9 @@ public interface TarefaRepository extends JpaRepository<Tarefa, Long>, JpaSpecif
 			}
 			if (estado != null) {
 				condicoes.add(builder.equal(root.get("estado"), estado));
+			}
+			if (tipo != null) {
+				condicoes.add(builder.equal(root.get("tipo"), tipo));
 			}
 			var ordem = switch (ordenarPor) {
 				case DISCIPLINA -> {

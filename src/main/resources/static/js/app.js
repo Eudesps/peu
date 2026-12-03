@@ -14,6 +14,8 @@
 	const taskListView = document.querySelector("#task-list-view");
 	const taskList = document.querySelector("#task-list");
 	const taskListMessage = document.querySelector("#task-list-message");
+	const taskFilters = document.querySelector("#task-filters");
+	const taskFilterMessage = document.querySelector("#task-filter-message");
 	const taskFormView = document.querySelector("#task-form-view");
 	const taskForm = document.querySelector("#task-form");
 	const taskFormMessage = document.querySelector("#task-form-message");
@@ -35,6 +37,7 @@
 	let participantesCompartilhada = [];
 	let subtarefasCompartilhada = [];
 	let subtarefaEmEdicaoId = null;
+	let disciplinasFiltroCarregadas = false;
 
 	function pageIdFromHash() {
 		const requestedPage = window.location.hash.slice(1);
@@ -339,24 +342,71 @@
 	}
 
 	async function carregarTarefas() {
+		await carregarDisciplinasFiltro();
 		definirFeedback(taskListMessage, "Carregando tarefas…");
 		taskList.setAttribute("aria-busy", "true");
 		taskList.replaceChildren();
 		try {
-			const tarefas = await requisitarApi("/api/v1/tarefas");
+			const prazoInicio = document.querySelector("#filter-due-start").value;
+			const prazoFim = document.querySelector("#filter-due-end").value;
+			if (prazoInicio && prazoFim && prazoInicio > prazoFim) {
+				throw new Error("A data inicial do prazo deve ser anterior ou igual à data final.");
+			}
+			const parametros = new URLSearchParams();
+			for (const [chave, valor] of new FormData(taskFilters)) {
+				if (String(valor).trim() !== "") {
+					parametros.set(chave, String(valor));
+				}
+			}
+			const query = parametros.toString();
+			const caminho = query ? `/api/v1/tarefas?${query}` : "/api/v1/tarefas";
+			const tarefas = await requisitarApi(caminho);
 			if (!Array.isArray(tarefas)) {
 				throw new Error("A API retornou uma lista de tarefas inválida.");
 			}
 			tarefas.forEach((tarefa) => taskList.append(criarCartaoTarefa(tarefa)));
 			definirFeedback(taskListMessage, tarefas.length === 0
-					? "Você ainda não tem tarefas acessíveis. Crie uma para começar."
-					: `${tarefas.length} ${tarefas.length === 1 ? "tarefa encontrada" : "tarefas encontradas"}.`);
+					? "Nenhuma tarefa corresponde aos filtros selecionados."
+					: `${tarefas.length} ${tarefas.length === 1 ? "tarefa encontrada" : "tarefas encontradas"} com os filtros atuais.`);
 		} catch (error) {
 			definirFeedback(taskListMessage, error.message, "error");
 		} finally {
 			taskList.setAttribute("aria-busy", "false");
 		}
 	}
+
+	async function carregarDisciplinasFiltro() {
+		if (disciplinasFiltroCarregadas) {
+			return;
+		}
+		try {
+			const disciplinas = await requisitarApi("/api/v1/tarefas/filtros/disciplinas");
+			if (!Array.isArray(disciplinas)) {
+				throw new Error("A API retornou uma lista de disciplinas inválida.");
+			}
+			const select = document.querySelector("#filter-discipline");
+			disciplinas.forEach((disciplina) => {
+				const option = document.createElement("option");
+				option.value = String(disciplina.id);
+				option.textContent = disciplina.nome;
+				select.append(option);
+			});
+			disciplinasFiltroCarregadas = true;
+			taskFilterMessage.textContent = "";
+		} catch (error) {
+			taskFilterMessage.textContent = `Não foi possível carregar disciplinas: ${error.message}`;
+		}
+	}
+
+	taskFilters.addEventListener("submit", (event) => {
+		event.preventDefault();
+		void carregarTarefas();
+	});
+	document.querySelector("#clear-task-filters").addEventListener("click", () => {
+		taskFilters.reset();
+		taskFilterMessage.textContent = "";
+		void carregarTarefas();
+	});
 
 	async function mostrarListaTarefas() {
 		taskListView.hidden = false;
@@ -574,15 +624,14 @@
 		sharedTaskList.setAttribute("aria-busy", "true");
 		sharedTaskList.replaceChildren();
 		try {
-			const tarefas = await requisitarApi("/api/v1/tarefas");
+			const tarefas = await requisitarApi("/api/v1/tarefas?tipo=COMPARTILHADA");
 			if (!Array.isArray(tarefas)) {
 				throw new Error("A API retornou uma lista de tarefas inválida.");
 			}
-			const compartilhadas = tarefas.filter((tarefa) => tarefa.tipo === "COMPARTILHADA");
-			compartilhadas.forEach((tarefa) => sharedTaskList.append(criarCartaoCompartilhada(tarefa)));
-			definirFeedback(sharedListMessage, compartilhadas.length === 0
+			tarefas.forEach((tarefa) => sharedTaskList.append(criarCartaoCompartilhada(tarefa)));
+			definirFeedback(sharedListMessage, tarefas.length === 0
 					? "Não há tarefas compartilhadas acessíveis para sua conta."
-					: `${compartilhadas.length} ${compartilhadas.length === 1 ? "tarefa compartilhada encontrada" : "tarefas compartilhadas encontradas"}.`);
+					: `${tarefas.length} ${tarefas.length === 1 ? "tarefa compartilhada encontrada" : "tarefas compartilhadas encontradas"}.`);
 		} catch (error) {
 			definirFeedback(sharedListMessage, error.message, "error");
 		} finally {

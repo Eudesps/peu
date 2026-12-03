@@ -120,7 +120,8 @@ class TarefaRepositoryTests {
 		Tarefa deOutraPessoa = salvarTarefa(outraPessoa, "Privada", LocalDate.of(2026, 12, 1));
 
 		assertThat(tarefaRepository.buscarComFiltrosAcessiveisAoUsuario(
-				criador.getId(), null, null, null, null, null, OrdenacaoTarefa.PRAZO, Sort.Direction.ASC))
+				criador.getId(), null, null, null, null, null, null,
+				OrdenacaoTarefa.PRAZO, Sort.Direction.ASC))
 				.extracting(Tarefa::getId)
 				.containsExactly(segunda.getId(), primeira.getId());
 		assertThat(tarefaRepository.findByIdAndCriador_Id(deOutraPessoa.getId(), criador.getId()))

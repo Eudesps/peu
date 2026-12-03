@@ -927,3 +927,14 @@ O criador pode enviar e cancelar convites, remover participantes e criar, editar
 O progresso agregado é calculado como subtarefas concluídas divididas pelo total de subtarefas. Sem subtarefas, a tela informa que nenhuma foi definida. Esse percentual não altera o estado geral (`ABERTA` ou `CONCLUIDA`), que aparece separadamente. Tarefas concluídas continuam consultáveis, mas a tela não oferece ações de alteração enquanto o estado impedir modificações.
 
 Todas as alterações usam a sessão autenticada e o token CSRF obtido em `GET /api/v1/auth/csrf`. Nenhuma dependência de front-end ou migration foi adicionada. A interface ainda não oferece cadastro/login nem a resposta do convidado ao convite; a pessoa convidada precisa usar o fluxo de convites já exposto pela API. As APIs de convite, participante e subtarefa usadas na tela estão descritas nas seções anteriores.
+
+
+## 25. Filtros e organização de tarefas
+
+A página **Tarefas** combina disciplina, status (`ABERTA`/`CONCLUIDA`), prioridade (`BAIXA`/`MEDIA`/`ALTA`), tipo (`INDIVIDUAL`/`COMPARTILHADA`) e intervalo de prazo. As datas inicial e final são inclusivas. Os resultados podem ser ordenados por prazo, disciplina, prioridade ou status, em ordem crescente ou decrescente; o ID da tarefa desempata a ordenação.
+
+A interface envia os campos preenchidos para `GET /api/v1/tarefas`. Cada filtro informado vira uma condição na consulta JPA e todos são combinados por `AND` no banco. A consulta limita os resultados a tarefas criadas pela conta ou com participação ativa. Assim, o navegador recebe apenas a lista filtrada e ordenada; valores de datas invertidos e parâmetros inválidos são rejeitados pela API.
+
+`GET /api/v1/tarefas/filtros/disciplinas` retorna disciplinas distintas presentes nas tarefas acessíveis. Essa lista inclui disciplinas de tarefas compartilhadas criadas por outras pessoas, sem expor disciplinas de tarefas fora do escopo. O endpoint exige autenticação. Nenhuma dependência ou migration foi adicionada.
+
+A listagem ainda retorna todos os resultados que correspondem aos filtros, sem paginação. Para o volume esperado no MVP, filtros, escopo e ordenação executados no banco reduzem os dados transferidos; paginação pode ser avaliada se o volume crescer.

@@ -2,11 +2,13 @@ package br.com.organizacaoacademica.tarefa.controller;
 
 import br.com.organizacaoacademica.tarefa.dto.TarefaAtualizarRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaCriarRequest;
+import br.com.organizacaoacademica.tarefa.dto.DisciplinaTarefaFiltroResponse;
 import br.com.organizacaoacademica.tarefa.dto.TarefaEstadoRequest;
 import br.com.organizacaoacademica.tarefa.dto.TarefaResponse;
 import br.com.organizacaoacademica.tarefa.OrdenacaoTarefa;
 import br.com.organizacaoacademica.tarefa.entity.EstadoTarefa;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
+import br.com.organizacaoacademica.tarefa.entity.TipoTarefa;
 import br.com.organizacaoacademica.tarefa.service.TarefaService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -46,13 +48,19 @@ public class TarefaController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate prazoFim,
 			@RequestParam(required = false) PrioridadeTarefa prioridade,
 			@RequestParam(required = false) EstadoTarefa estado,
+			@RequestParam(required = false) TipoTarefa tipo,
 			@RequestParam(defaultValue = "PRAZO") OrdenacaoTarefa ordenarPor,
 			@RequestParam(defaultValue = "ASC") Sort.Direction direcao,
 			Authentication authentication
 	) {
 		return tarefaService.listar(
 				authentication.getName(), disciplinaId, prazoInicio, prazoFim,
-				prioridade, estado, ordenarPor, direcao);
+				prioridade, estado, tipo, ordenarPor, direcao);
+	}
+
+	@GetMapping("/filtros/disciplinas")
+	public List<DisciplinaTarefaFiltroResponse> listarDisciplinasFiltro(Authentication authentication) {
+		return tarefaService.listarDisciplinasFiltro(authentication.getName());
 	}
 
 	@GetMapping("/{id}")
