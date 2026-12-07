@@ -1,11 +1,15 @@
 package br.com.organizacaoacademica.disciplina.controller;
 
 import br.com.organizacaoacademica.disciplina.dto.DisciplinaRequest;
+import br.com.organizacaoacademica.disciplina.repository.DisciplinaRepository;
 import br.com.organizacaoacademica.tarefa.dto.TarefaCriarRequest;
 import br.com.organizacaoacademica.tarefa.entity.PrioridadeTarefa;
 import br.com.organizacaoacademica.tarefa.entity.TipoTarefa;
+import br.com.organizacaoacademica.tarefa.repository.TarefaRepository;
 import br.com.organizacaoacademica.usuario.dto.CadastroUsuarioRequest;
 import br.com.organizacaoacademica.usuario.dto.LoginRequest;
+import br.com.organizacaoacademica.usuario.repository.UsuarioRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,7 +18,10 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,6 +50,40 @@ class DisciplinaFlowIntegrationTests {
 
 	@Autowired
 	private JsonMapper jsonMapper;
+
+	@Autowired
+	private DisciplinaRepository disciplinaRepository;
+
+	@Autowired
+	private TarefaRepository tarefaRepository;
+
+	@Autowired
+	private UsuarioRepository usuarioRepository;
+
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+
+	private Long usuarioSemRollbackId;
+	private Long disciplinaSemRollbackId;
+	private Long tarefaSemRollbackId;
+
+	@AfterEach
+	void limparRegistrosPersistidosPeloTesteSemTransacao() {
+		if (usuarioSemRollbackId == null) {
+			return;
+		}
+		TransactionTemplate cleanup = new TransactionTemplate(transactionManager);
+		cleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		cleanup.executeWithoutResult(status -> {
+			if (tarefaSemRollbackId != null) {
+				tarefaRepository.deleteById(tarefaSemRollbackId);
+			}
+			if (disciplinaSemRollbackId != null) {
+				disciplinaRepository.deleteById(disciplinaSemRollbackId);
+			}
+			usuarioRepository.deleteById(usuarioSemRollbackId);
+		});
+	}
 
 	@Test
 	void usuarioPodeCriarListarConsultarEditarEExcluirSuaDisciplina() throws Exception {
@@ -167,8 +208,10 @@ class DisciplinaFlowIntegrationTests {
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	void naoPermiteExcluirDisciplinaAssociadaATarefa() throws Exception {
 		SessaoUsuario usuario = criarUsuarioAutenticado();
+		usuarioSemRollbackId = usuario.id();
 		long disciplinaId = criarDisciplina(usuario, "Associada a tarefa").get("id").asLong();
-		criarTarefa(usuario, disciplinaId);
+		disciplinaSemRollbackId = disciplinaId;
+		tarefaSemRollbackId = criarTarefa(usuario, disciplinaId);
 		Csrf csrf = obterCsrf(usuario.sessao());
 
 		mockMvc.perform(delete("/api/v1/disciplinas/{id}", disciplinaId)
@@ -229,16 +272,18 @@ class DisciplinaFlowIntegrationTests {
 		return jsonMapper.readTree(result.getResponse().getContentAsString());
 	}
 
-	private void criarTarefa(SessaoUsuario usuario, long disciplinaId) throws Exception {
+	private long criarTarefa(SessaoUsuario usuario, long disciplinaId) throws Exception {
 		Csrf csrf = obterCsrf(usuario.sessao());
-		mockMvc.perform(post("/api/v1/tarefas")
+		MvcResult result = mockMvc.perform(post("/api/v1/tarefas")
 					.session(csrf.sessao())
 					.header(csrf.header(), csrf.token())
 					.contentType(MediaType.APPLICATION_JSON)
 					.content(jsonMapper.writeValueAsString(new TarefaCriarRequest(
 							TipoTarefa.INDIVIDUAL, "Tarefa ligada", null, disciplinaId,
 							LocalDate.of(2026, 12, 10), PrioridadeTarefa.MEDIA))))
-				.andExpect(status().isCreated());
+				.andExpect(status().isCreated())
+				.andReturn();
+		return jsonMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
 	}
 
 	private SessaoUsuario criarUsuarioAutenticado() throws Exception {
@@ -259,7 +304,12 @@ class DisciplinaFlowIntegrationTests {
 					.content(jsonMapper.writeValueAsString(new LoginRequest(email, SENHA))))
 				.andExpect(status().isOk())
 				.andReturn();
-		return new SessaoUsuario((MockHttpSession) login.getRequest().getSession(false));
+		MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+		MvcResult perfil = mockMvc.perform(get("/api/v1/auth/me").session(session))
+				.andExpect(status().isOk())
+				.andReturn();
+		long id = jsonMapper.readTree(perfil.getResponse().getContentAsString()).get("id").asLong();
+		return new SessaoUsuario(email, session, id);
 	}
 
 	private Csrf obterCsrf(MockHttpSession sessao) throws Exception {
@@ -275,7 +325,7 @@ class DisciplinaFlowIntegrationTests {
 				token.get("token").asText());
 	}
 
-	private record SessaoUsuario(MockHttpSession sessao) {
+	private record SessaoUsuario(String email, MockHttpSession sessao, long id) {
 	}
 
 	private record Csrf(MockHttpSession sessao, String header, String token) {

@@ -938,3 +938,11 @@ A interface envia os campos preenchidos para `GET /api/v1/tarefas`. Cada filtro 
 `GET /api/v1/tarefas/filtros/disciplinas` retorna disciplinas distintas presentes nas tarefas acessíveis. Essa lista inclui disciplinas de tarefas compartilhadas criadas por outras pessoas, sem expor disciplinas de tarefas fora do escopo. O endpoint exige autenticação. Nenhuma dependência ou migration foi adicionada.
 
 A listagem ainda retorna todos os resultados que correspondem aos filtros, sem paginação. Para o volume esperado no MVP, filtros, escopo e ordenação executados no banco reduzem os dados transferidos; paginação pode ser avaliada se o volume crescer.
+
+## 26. Revisão integrada dos fluxos
+
+`FluxoAcademicoIntegradoIntegrationTests` percorre, na mesma sessão e usando a API com PostgreSQL, cadastro e login de duas contas, criação de disciplina e tarefa compartilhada, convite pendente, bloqueio de acesso antes do aceite, aceite do convite, criação e atribuição de subtarefa, atualização do progresso pelo participante, consulta do painel, conclusão pelo criador e logout. O cenário também confirma que concluir a subtarefa não altera por conta própria o estado geral da tarefa e que o participante não pode alterar esse estado.
+
+`DisciplinaFlowIntegrationTests` verifica que uma disciplina associada a tarefa não pode ser excluída. Como esse cenário precisa confirmar a restrição real do banco fora do rollback padrão do teste, ele registra os IDs dos dados criados e os apaga ao final em uma transação separada. Os demais testes continuam usando rollback automático.
+
+Verificação executada em 03/12/2026 com Java 21.0.8 e PostgreSQL 18.2: `.\mvnw.cmd -o "-Dmaven.repo.local=$env:TEMP\organizacao-academica-maven-repository" -q test` terminou com **74 testes, 0 falhas, 0 erros e 0 ignorados**. O Flyway validou as seis migrations. Para repetir no PowerShell em um ambiente com as dependências Maven já disponíveis, configure Java 21 e PostgreSQL conforme as instruções anteriores e execute `.\mvnw.cmd test`.
